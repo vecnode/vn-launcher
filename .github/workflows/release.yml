@@ -110,7 +110,7 @@ jobs:
           ROOT="${STEM}-${VERSION}"
           mkdir -p "dist/${ROOT}"
           cp "target/${{ matrix.target }}/release/vn-launcher.exe" "dist/${ROOT}/"
-          cp README.md LICENSE SECURITY.md "dist/${ROOT}/"
+          cp README.md LICENSE NOTICE SECURITY.md "dist/${ROOT}/"
           # bsdtar writes forward-slash entries; the GNU tar in Git Bash does not make
           # a zip at all, so the Windows bsdtar is called explicitly. The folder is what
           # is zipped, so unpacking it gives one directory with everything in it.

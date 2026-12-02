@@ -282,7 +282,7 @@ fn colophon(ui: &mut egui::Ui, theme: &Theme, world: &World) {
         ui.add_space(SPACE_SM);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                widgets::field(ui, theme, "Licence", "MIT", false);
+                widgets::field(ui, theme, "Licence", "AGPL-3.0-only", false);
                 ui.add_space(SPACE_MD);
                 widgets::field(
                     ui,

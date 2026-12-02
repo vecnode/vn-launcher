@@ -110,6 +110,12 @@ impl Shell {
                     self.ui.probe = Some(*report);
                 }
                 Response::LauncherUpdate(update) => {
+                    if let LauncherUpdate::Available { version, .. } = &*update {
+                        self.notice(
+                            Notice::info(format!("vn-launcher {version} is available"))
+                                .with_detail("The About page has the release link."),
+                        );
+                    }
                     self.world.update = *update;
                 }
                 Response::CacheCleared { remaining } => {

@@ -181,13 +181,17 @@ impl Ui {
             });
 
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                // One action, two questions: the tracked applications and the launcher
+                // itself are both releases in a repository. A person pressing this is
+                // asking "is anything newer", not "is any application newer".
+                let checking = world.busy || world.update.is_checking();
                 let check = widgets::button(
                     ui,
                     theme,
                     ButtonKind::Primary,
                     Some(Icon::Refresh),
                     "Check for updates",
-                    !world.busy,
+                    !checking,
                 );
                 if check.clicked() {
                     // Reading every repository is one request each against an anonymous
@@ -196,14 +200,15 @@ impl Ui {
                     self.confirm_check = true;
                 }
                 check.on_hover_text(
-                    "Read every repository's public releases. It asks before spending a request.",
+                    "Read every repository's public releases, and check for a newer \
+                     vn-launcher. It asks before spending a request.",
                 );
 
-                if world.busy {
+                if checking {
                     ui.add_space(SPACE_MD);
                     ui.spinner();
                     ui.label(
-                        RichText::new("Reading releases…")
+                        RichText::new("Checking…")
                             .font(theme.text.small.clone())
                             .color(palette.text_tertiary),
                     );
@@ -487,7 +492,15 @@ impl Ui {
         match self.tab {
             Tab::Library => match self.selected.clone() {
                 Some(_) if detail => views::detail::show(ui, theme, world, self, actions),
-                _ => views::library::show(ui, theme, world, &self.search, self.view, actions),
+                _ => views::library::show(
+                    ui,
+                    theme,
+                    world,
+                    &self.search,
+                    self.view,
+                    &mut self.confirm_remove,
+                    actions,
+                ),
             },
             Tab::Updates => views::updates::show(ui, theme, world, actions),
             Tab::Discover => views::discover::show(ui, theme, world, self, actions),
@@ -542,9 +555,14 @@ impl Ui {
                 ui.set_max_width(380.0);
                 ui.label(
                     RichText::new(match count {
-                        0 => "There are no repositories to read yet.".to_owned(),
-                        1 => "Read the public releases of the one repository you track?".to_owned(),
-                        n => format!("Read the public releases of all {n} repositories?"),
+                        0 => "Check for a newer vn-launcher?".to_owned(),
+                        1 => "Check for a newer release of the one repository you track, \
+                              and of vn-launcher itself?"
+                            .to_owned(),
+                        n => format!(
+                            "Check for newer releases of all {n} repositories, and of \
+                             vn-launcher itself?"
+                        ),
                     })
                     .font(theme.text.body.clone())
                     .color(theme.palette.text_primary),
@@ -552,11 +570,13 @@ impl Ui {
                 ui.add_space(SPACE_SM);
                 ui.label(
                     RichText::new(if count == 0 {
-                        "Add one from the Add repository tab first."
-                    } else {
-                        "That is one request per repository to GitHub's public API, as an \
-                         anonymous guest. Answers are kept, so a second check in a row does \
+                        "That is one request to GitHub's public API for the launcher, as an \
+                         anonymous guest. The answer is kept, so a second check in a row does \
                          not spend a second request."
+                    } else {
+                        "That is one request per repository, plus one for the launcher, to \
+                         GitHub's public API as an anonymous guest. Answers are kept, so a \
+                         second check in a row does not spend a second request."
                     })
                     .font(theme.text.small.clone())
                     .color(theme.palette.text_secondary),
@@ -570,10 +590,11 @@ impl Ui {
                         ButtonKind::Primary,
                         Some(Icon::Refresh),
                         "Yes, check",
-                        count > 0,
+                        true,
                     );
                     if yes.clicked() {
                         actions.push(Action::Refresh);
+                        actions.push(Action::CheckLauncherUpdate);
                         self.confirm_check = false;
                     }
 
