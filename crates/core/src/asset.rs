@@ -113,6 +113,15 @@ pub fn choose(assets: &[Asset], target: &Target, stems: &[String], extensions: &
         let lower = asset.name.to_ascii_lowercase();
         let words = tokens(&lower);
 
+        // A source archive is a tree to build, not a program to install. `vn-ranger`
+        // attaches `<stem>-<version>-source.zip` beside its Windows build, and on a
+        // system with no build that archive names no other platform — so without this
+        // it is the only candidate, and the launcher would offer to install source
+        // code as though it were the application.
+        if words.iter().any(|word| word == "source" || word == "src") {
+            continue;
+        }
+
         let named_os = detect_os(&words);
         match named_os {
             Some(os) if os != target.os => continue,
@@ -344,6 +353,35 @@ mod tests {
                 &prefs(&["zip", "tar.gz"]),
             );
             assert_eq!(choice.chosen().map(|a| a.name.as_str()), Some(expected), "{os:?}");
+        }
+    }
+
+    #[test]
+    fn a_source_archive_is_never_offered_as_a_build() {
+        // The real attached files of `vecnode/vn-ranger` v0.1.8. The source folder is
+        // published for macOS and Linux, so on those systems it is the only archive that
+        // names no other platform — and it is still not a program.
+        let assets = vec![
+            asset("SHA256SUMS.txt"),
+            asset("vn-ranger-0.1.8-source.zip"),
+            asset("vn-ranger-0.1.8-windows-x86_64.zip"),
+        ];
+        let stems = stems(&["vn-ranger"]);
+
+        let windows = choose(
+            &assets,
+            &target(Os::Windows, Arch::X86_64),
+            &stems,
+            &prefs(&["zip"]),
+        );
+        assert_eq!(
+            windows.chosen().map(|a| a.name.as_str()),
+            Some("vn-ranger-0.1.8-windows-x86_64.zip")
+        );
+
+        for (os, arch) in [(Os::MacOs, Arch::Aarch64), (Os::Linux, Arch::X86_64)] {
+            let choice = choose(&assets, &target(os, arch), &stems, &prefs(&["zip"]));
+            assert_eq!(choice, AssetChoice::None, "{os:?} must not get the source");
         }
     }
 

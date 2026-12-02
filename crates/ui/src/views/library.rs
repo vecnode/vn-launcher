@@ -12,7 +12,6 @@
 
 use egui::{CornerRadius, RichText, Sense, Stroke, StrokeKind, vec2};
 
-use crate::app::Ui as State;
 use crate::icons::Icon;
 use crate::model::{Action, AppCard, LibraryView, Tab, World, describe, explain};
 use crate::theme::{
@@ -33,7 +32,14 @@ const ROW_HEIGHT: f32 = 72.0;
 const ACTION_COLUMN_WIDTH: f32 = 200.0;
 
 /// Draw the library.
-pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
+pub fn show(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    world: &World,
+    query: &str,
+    view: LibraryView,
+    actions: &mut Vec<Action>,
+) {
     if world.apps.is_empty() {
         if widgets::empty_state(
             ui,
@@ -50,45 +56,31 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
         return;
     }
 
-    let cards = views::filtered(world, &state.search);
+    let cards = views::filtered(world, query);
     if cards.is_empty() {
         if widgets::empty_state(
             ui,
             theme,
             Icon::Search,
             "Nothing matches",
-            &format!("No app matches “{}”.", state.search.trim()),
+            &format!("No app matches “{}”.", query.trim()),
             Some(("Clear the search", Icon::Close)),
         )
         .is_some()
         {
-            state.search.clear();
+            actions.push(Action::SetSearch(String::new()));
         }
         return;
     }
 
-    let tracked = match world.apps.len() {
-        1 => "1 repository tracked".to_owned(),
-        count => format!("{count} repositories tracked"),
-    };
-    views::page_header(
-        ui,
-        theme,
-        "Library",
-        &format!(
-            "{tracked}. The launcher reads their public releases; nothing is sent anywhere, \
-             and no account is needed."
-        ),
-    );
-
-    match state.view {
-        LibraryView::Grid => grid(ui, theme, &cards, state, actions),
-        LibraryView::List => list(ui, theme, &cards, state, actions),
+    match view {
+        LibraryView::Grid => grid(ui, theme, &cards, actions),
+        LibraryView::List => list(ui, theme, &cards, actions),
     }
 }
 
 /// The cards, in as many columns as the window allows.
-fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], state: &State, actions: &mut Vec<Action>) {
+fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<Action>) {
     // Cards are placed by hand rather than with a grid, so that the gaps are the ones the
     // arithmetic above assumed. `horizontal` adds the style's own item spacing between
     // children *on top of* any explicit space, and those extra eight points per gap are
@@ -112,14 +104,7 @@ fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], state: &State, act
                 if index > 0 {
                     ui.add_space(gap);
                 }
-                card_widget(
-                    ui,
-                    theme,
-                    card,
-                    width,
-                    state.selected.as_deref() == Some(card.id()),
-                    actions,
-                );
+                card_widget(ui, theme, card, width, actions);
             }
         });
         // No trailing gap after the last row: it would be space the scroll area counts
@@ -131,16 +116,10 @@ fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], state: &State, act
 }
 
 /// The rows: one app per row, the same columns in the same place down the page.
-fn list(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], state: &State, actions: &mut Vec<Action>) {
+fn list(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<Action>) {
     let rows = cards.len();
     for (index, card) in cards.iter().enumerate() {
-        row_widget(
-            ui,
-            theme,
-            card,
-            state.selected.as_deref() == Some(card.id()),
-            actions,
-        );
+        row_widget(ui, theme, card, actions);
         if index + 1 < rows {
             ui.add_space(SPACE_SM);
         }
@@ -148,29 +127,17 @@ fn list(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], state: &State, act
 }
 
 /// One card in the grid.
-fn card_widget(
-    ui: &mut egui::Ui,
-    theme: &Theme,
-    card: &AppCard,
-    width: f32,
-    selected: bool,
-    actions: &mut Vec<Action>,
-) {
+fn card_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, actions: &mut Vec<Action>) {
     // The background is allocated first, so the buttons placed inside it are
     // registered later and therefore win the click.
     let (rect, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), Sense::click());
 
     if ui.is_rect_visible(rect) {
-        let border = if selected {
-            theme.palette.accent
-        } else {
-            theme.palette.border_subtle
-        };
         ui.painter().rect(
             rect,
             CornerRadius::same(RADIUS_LG),
             theme.palette.bg_elevated,
-            Stroke::new(1.0, border),
+            Stroke::new(1.0, theme.palette.border_subtle),
             StrokeKind::Inside,
         );
     }
@@ -184,7 +151,7 @@ fn card_widget(
     );
     card_contents(&mut child, theme, card, content_rect.width(), actions);
 
-    if response.hovered() && !selected {
+    if response.hovered() {
         ui.painter().rect_stroke(
             rect,
             CornerRadius::same(RADIUS_LG),
@@ -200,20 +167,15 @@ fn card_widget(
 }
 
 /// One row in the list.
-fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, selected: bool, actions: &mut Vec<Action>) {
+fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Vec<Action>) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
 
     if ui.is_rect_visible(rect) {
-        let border = if selected {
-            theme.palette.accent
-        } else {
-            theme.palette.border_subtle
-        };
         ui.painter().rect(
             rect,
             CornerRadius::same(RADIUS_MD),
             theme.palette.bg_elevated,
-            Stroke::new(1.0, border),
+            Stroke::new(1.0, theme.palette.border_subtle),
             StrokeKind::Inside,
         );
     }
@@ -275,7 +237,7 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, selected: bool, 
     );
     views::primary_button(&mut action, theme, card, actions);
 
-    if response.hovered() && !selected {
+    if response.hovered() {
         ui.painter().rect_stroke(
             rect,
             CornerRadius::same(RADIUS_MD),

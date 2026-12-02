@@ -1,0 +1,196 @@
+name: Release
+
+# A tag is what publishes a release, and the build is what attaches the binary to it: a
+# release cannot exist half-finished, because it is created as a draft and only published
+# once the archive, the source folder and `SHA256SUMS.txt` are on it.
+#
+# One platform: Windows x86_64, as a folder zipped whole. The code is not Windows-only —
+# the gate compiles and lints the Linux and macOS targets, which is where a `#[cfg]`
+# mistake or a lint that only exists on one platform gets caught — but the release is the
+# build the person actually runs, and the one they run is the Windows one. An archive
+# nobody executes is an artifact that only pretends to have been tested.
+#
+# The other platforms are not left without a door: the same release carries a source
+# folder (`vn-launcher-<version>-source.zip`) with `scripts/run.sh` and `scripts/run.bat`,
+# so a person on macOS or Linux builds and runs the tagged tree with cargo. The source
+# archive is a folder, not an installer, exactly like the Windows one.
+#
+# The Windows build links the C runtime statically, so the binary runs on a machine with
+# no redistributable installed.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and attach binaries to'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  STEM: vn-launcher
+  # `prepare` and `checksums` publish without checking the repository out, and `gh`
+  # otherwise reads the repository from the git remote it cannot find: "failed to run
+  # git: fatal: not a git repository". Naming the repository is what the GitHub CLI asks
+  # for in that case.
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # The gate calls the workflow a pull request runs rather than a copy of it, so the two
+  # cannot drift: a red check stops the release here, before a draft exists to be
+  # published.
+  gate:
+    name: Gate
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Create the release once, as a draft. It becomes visible only after every archive
+  # and SHA256SUMS.txt are attached, so a half-finished release cannot be installed.
+  prepare:
+    name: Prepare release
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create the draft release if it does not exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --draft --title "${STEM} ${TAG}" --generate-notes
+
+  build:
+    name: ${{ matrix.target }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            system: windows
+            arch: x86_64
+            ext: zip
+            rustflags: '-C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+          cache-on-failure: true
+
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --locked -p vn-launcher --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          NAME="${STEM}-${VERSION}-${{ matrix.system }}-${{ matrix.arch }}"
+          ROOT="${STEM}-${VERSION}"
+          mkdir -p "dist/${ROOT}"
+          cp "target/${{ matrix.target }}/release/vn-launcher.exe" "dist/${ROOT}/"
+          cp README.md LICENSE SECURITY.md "dist/${ROOT}/"
+          # bsdtar writes forward-slash entries; the GNU tar in Git Bash does not make
+          # a zip at all, so the Windows bsdtar is called explicitly. The folder is what
+          # is zipped, so unpacking it gives one directory with everything in it.
+          "/c/Windows/System32/tar.exe" -a -c -f "dist/${NAME}.zip" -C dist "${ROOT}"
+          cp "dist/${NAME}.zip" .
+          echo "ASSET=${NAME}.zip" >> "$GITHUB_ENV"
+
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release upload "$TAG" "$ASSET" --clobber
+
+  # The source folder is the other half of "Windows only": macOS and Linux get the
+  # tagged tree, `scripts/run.sh` and `scripts/run.bat`, and cargo. It is built from
+  # the same tag the binary is, so the two cannot describe different code.
+  source:
+    name: Source folder
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          NAME="${STEM}-${VERSION}-source"
+          ROOT="${STEM}-${VERSION}"
+          mkdir -p dist
+          # `git archive` follows the tracked tree: no target, no local data folder,
+          # and the executable bit on scripts/run.sh travels with it.
+          git archive --format=zip --prefix="${ROOT}/" -o "dist/${NAME}.zip" HEAD
+          cp "dist/${NAME}.zip" .
+          echo "ASSET=${NAME}.zip" >> "$GITHUB_ENV"
+
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release upload "$TAG" "$ASSET" --clobber
+
+  checksums:
+    name: SHA256SUMS.txt
+    needs: [build, source]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A checksum file computed before the last upload is a lie, so this job waits for
+      # every build and re-downloads what was actually published.
+      - name: Collect and publish SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          mkdir -p assets
+          gh release download "$TAG" --pattern '*' --dir assets
+          rm -f assets/SHA256SUMS.txt
+          (cd assets && sha256sum ./* > SHA256SUMS.txt)
+          gh release upload "$TAG" assets/SHA256SUMS.txt --clobber
+
+  publish:
+    name: Publish
+    needs: checksums
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release edit "$TAG" --draft=false

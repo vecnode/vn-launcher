@@ -2,7 +2,6 @@
 
 use egui::{Color32, CornerRadius, RichText, Sense, Stroke, StrokeKind, vec2};
 
-use crate::app::Ui as State;
 use crate::icons::Icon;
 use crate::model::{Action, AppCard, World, describe, explain};
 use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, Theme};
@@ -10,7 +9,7 @@ use crate::views;
 use crate::widgets;
 
 /// Draw the updates surface.
-pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
+pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
     if world.apps.is_empty() {
         if widgets::empty_state(
             ui,
@@ -28,16 +27,6 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
     }
 
     let attention = world.attention();
-    views::page_header(
-        ui,
-        theme,
-        "Updates",
-        if attention.is_empty() {
-            "Nothing needs your attention."
-        } else {
-            "These apps have something waiting. Nothing is downloaded until installing is switched on."
-        },
-    );
 
     if attention.is_empty() {
         widgets::card(ui, theme, |ui| {
@@ -81,7 +70,6 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
         .font(theme.text.small.clone())
         .color(theme.palette.text_tertiary),
     );
-    let _ = state;
 }
 
 /// One row of the updates list.

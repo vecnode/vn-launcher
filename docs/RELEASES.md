@@ -27,21 +27,20 @@ Measured against the live GitHub API, not against intention.
 
 | Repository | Latest release | Assets | macOS | Checksums | Trigger |
 |---|---|---|---|---|---|
+| `vn-finance` | `v0.1.7` | `vn-finance-0.1.7-windows-x86_64.zip`<br>`SHA256SUMS.txt` | **no** | **yes** | `push: tags` |
+| `vn-ranger` | `v0.1.8` | `vn-ranger-0.1.8-windows-x86_64.zip`<br>`vn-ranger-0.1.8-source.zip`<br>`SHA256SUMS.txt` | **no** build; a source folder | **yes** | `push: tags` |
 | `vncli` | `v0.1.0` | `vncli-0.1.0-x86_64-pc-windows-msvc.zip`<br>`vncli-0.1.0-x86_64-unknown-linux-gnu.tar.gz` | **no** | no | `workflow_dispatch` |
 | `vncode` | `v0.1.0` | `vncode-0.1.0-{win,mac,linux}.zip`<br>`SHA256SUMS.txt` | yes | **yes** | — |
 | `p5js-window` | `v0.1.1` | `neo-processing-{windows.zip,linux.tar.gz}` | no | no | — |
 | `droidcli` | `v0.1.0` | *(none attached)* | no | no | — |
-| `vn-finance` | — | — | — | — | no tags at all |
 | `vn-mediabus` | — | — | — | — | no tags at all |
 | `egui-app` | — | — | — | — | no tags at all |
 
-Three things stand out.
+Two things stand out.
 
 **The asset stem is not always the repository name.** `vecnode/p5js-window` publishes `neo-processing-*`. That is not wrong — a repository and a product may have different names — but it means the launcher has to be *told* the stem rather than derive it.
 
-**Suffixes are inconsistent in a way that costs the launcher its confidence.** `-x86_64-pc-windows-msvc` and `-win` are both reasonable; the launcher handles both. But `-windows` next to `-win`, or `-linux` next to `-unknown-linux-gnu`, means every new repository is a new special case and every special case is somewhere a wrong guess can hide.
-
-**Most releases are not reproducible from a tag.** `vncli`'s release workflow is `workflow_dispatch` only: it has to be started by hand against a tag that already exists. A tag can therefore exist with no binaries, or with binaries built from a tree that has since moved on.
+**Reproducibility is now the dividing line.** `vn-finance` and `vn-ranger` publish from the tag itself: the release is created as a draft, the archive and `SHA256SUMS.txt` are attached, and only then is it published. `vncli`'s workflow is still `workflow_dispatch` only — it has to be started by hand against a tag that already exists, so a tag can exist with no binaries, or with binaries built from a tree that has since moved on.
 
 None of this is unusual, and none of it is a criticism. It is simply not yet a contract.
 
@@ -86,10 +85,15 @@ Every installable asset **MUST** be named:
 So:
 
 ```
-vncli-0.1.0-windows-x86_64.zip
-vncli-0.1.0-linux-x86_64.tar.gz
-vncli-0.1.0-macos-aarch64.tar.gz
+vn-ranger-0.1.8-windows-x86_64.zip
+vn-ranger-0.1.8-linux-x86_64.tar.gz
+vn-ranger-0.1.8-macos-aarch64.tar.gz
 ```
+
+`vn-ranger` publishes the first today, and a `vn-ranger-0.1.8-source.zip` beside it. A
+source folder is **not** a build: the launcher refuses an asset whose name contains
+`source` or `src`, so it can carry the tagged tree for macOS and Linux without the
+launcher mistaking it for a program.
 
 The launcher accepts several spellings it already sees in the wild — `win` for `windows`, `mac`/`darwin`/`osx` for `macos`, `amd64`/`x64` for `x86_64`, `arm64` for `aarch64`, and `pc-windows-msvc` style Rust target triples — but a repository that uses the canonical spelling above is one the launcher never has to guess about. **Fixed target triples are acceptable** (`x86_64-pc-windows-msvc`) because the launcher reads `windows` and `x86_64` out of them; what it cannot use is an asset that names neither.
 
@@ -100,8 +104,8 @@ The launcher accepts several spellings it already sees in the wild — `win` for
 - **MUST** contain exactly **one** top-level directory, named `<stem>-<version>/`, with everything inside it:
 
   ```
-  vncli-0.1.0/
-    vn.exe            (or vn on unix)
+  vn-ranger-0.1.8/
+    vn-ranger.exe     (or vn-ranger on unix)
     README.md
     LICENSE
   ```
@@ -281,9 +285,9 @@ other three have not, and none of them will be until the repositories agree.
 2. Pick the one asset for this machine. If none fits, or two fit equally, **stop and say so**.
 3. Download to `<cache>/downloads/<asset>.part`, through a byte cap, with progress and a cancel.
 4. Verify against `SHA256SUMS.txt`, then GitHub's `digest`, then record-and-warn.
-5. Unpack into `<data>/apps/<id>/<version>.tmp`, rejecting any entry that escapes the root.
+5. Unpack into `<suite>/apps/<id>/<version>.tmp`, rejecting any entry that escapes the root.
 6. Normalise: confirm there is exactly one top-level directory and that the declared `binary` exists inside it. If not, stop and say what was found.
-7. Rename atomically to `<data>/apps/<id>/<version>/`.
+7. Rename atomically to `<suite>/apps/<id>/<version>/`.
 8. Flip the `current` pointer for `<id>`. **This is the last step, and it is atomic**, so an interrupted install leaves the previous version running and nothing half-live.
 9. Create the shims: a launcher entry in `<data>/bin/`, plus a Start-menu shortcut, a `.desktop` file or a `.app` bundle as the platform wants.
 10. Write the install record: `{ id, version, tag, asset, digest_source, installed_at }`.
@@ -294,7 +298,7 @@ Install the newer version beside the old, flip the pointer, then remove version 
 
 ### Uninstall
 
-Remove the shims and the menu entries, then the version directories, then the record. **Nothing outside `<data>/apps/<id>/` and the shims the launcher created is ever removed** — an app found on `PATH` that the launcher did not install is never deleted, which is why `InstallState` distinguishes `Found` from `Managed` today.
+Remove the shims and the menu entries, then the version directories, then the record. **Nothing outside `<suite>/apps/<id>/` and the shims the launcher created is ever removed** — an app found on `PATH` that the launcher did not install is never deleted, which is why `InstallState` distinguishes `Found` from `Managed` today.
 
 The catalog half of this is already in place: the launcher writes a tombstone in the user's catalog, so an app it ships with can be removed and stays removed. See `INSTALL.md` §8.
 
@@ -307,13 +311,16 @@ The catalog half of this is already in place: the launcher writes a tombstone in
 
 ## 7. Migration checklist
 
-Per repository, in order of value. The first two rows make `vncli` and `vncode` fully installable; the last two are what make `vn-finance` and `vn-mediabus` installable at all.
+Per repository, in order of value. The two ticked rows are the reason the launcher
+ships a catalog at all; the rest are what remains before every repository can be
+added by the same rules.
 
+- [x] `vn-finance` — a tag-triggered Windows archive named `vn-finance-<version>-windows-x86_64.zip`, unpacking into one folder, with `SHA256SUMS.txt`
+- [x] `vn-ranger` — the same, plus a `source` folder for macOS and Linux, which the launcher refuses as a build on purpose
 - [ ] `vncli` — rename assets to `vncli-<version>-<os>-<arch>.<ext>`; add a `macos` build; publish `SHA256SUMS.txt`; trigger on `push: tags`
 - [ ] `vncode` — keep `SHA256SUMS.txt`; rename `-win`/`-mac`/`-linux` to `-windows`/`-macos`/`-linux`; add `-<arch>`; trigger on `push: tags`
 - [ ] `p5js-window` — rename the stem from `neo-processing` to `p5js-window`, or declare `neo-processing` as the stem in the catalog; add `-<arch>`; publish checksums
 - [ ] `droidcli` — attach assets to its existing `v0.1.0` release (or cut `v0.1.1`)
-- [ ] `vn-finance` — decide whether it ships a Node bundle or a compiled binary, then tag `v0.1.0`
 - [ ] `vn-mediabus` — the MSYS2/GLFW/Lua toolchain is heavy; either publish a prebuilt archive from CI or accept that the launcher will only ever link to it
 - [ ] `egui-app` — tag `v0.1.0` if it should be installable
 
@@ -321,7 +328,7 @@ Per repository, in order of value. The first two rows make `vncli` and `vncode` 
 
 These need a decision from the maintainer before installation is implemented, and are recorded rather than assumed:
 
-1. **A shared reusable workflow.** The five repositories are all Rust or C++ and all want the same six steps. A single `vecnode/.github/.github/workflows/release.yml` with `workflow_call` would remove five copies of the file and the drift between them. Worth doing before the fourth repository copies the template above.
+1. **A shared reusable workflow.** The repositories are all Rust or C++ and all want the same six steps. A single `vecnode/.github/.github/workflows/release.yml` with `workflow_call` would remove several copies of the file and the drift between them. Worth doing before the next repository copies the template above.
 2. **Is `p5js-window` / `neo-processing` the same product under two names?** If the stem is `neo-processing`, it should stay that way everywhere; if it is `p5js-window`, the assets should be renamed. The current state is the one arrangement the launcher cannot infer.
-3. **What does `vn-finance` install?** It is a Node 22 application with a `.ts` entry point, not a compiled binary. Either it grows a bundle step (esbuild/`node --experimental-sea-config`), or the launcher gains a runtime-dependency concept — which is a much larger idea than a release convention.
+3. **What do macOS and Linux get for `vn-finance` and `vn-ranger`?** Both publish a Windows build and a source folder. The launcher refuses the source folder rather than pretending it is a program, so a person on those systems has a repository to read and no install. Either the projects grow cross-platform archives, or the catalog gains an honest *"build it from source"* action — a different feature from installing a release.
 4. **Does `vncode` belong in a launcher at all?** It installs into a DeepSeek Harness profile rather than running on its own, and the launcher models it as install-only for that reason. If it gains its own entry point, that changes.

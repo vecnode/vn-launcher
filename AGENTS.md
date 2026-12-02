@@ -7,10 +7,11 @@ or JavaScript build step**. Adding one is not a trade-off to be weighed; it is o
 of scope.
 
 `docs/ARCHITECTURE.md` explains why the code is shaped the way it is.
-`docs/RELEASES.md` is the agreement every repository must keep for the launcher to
-install anything, and `docs/INSTALL.md` is the plan for the four operations that act
-on it — download, install, update and remove. All three are worth reading before a
-change of any size.
+`docs/PLAN.md` is the release plan and the decision about where programs and
+application data live. `docs/RELEASES.md` is the agreement every repository must keep
+for the launcher to install anything, and `docs/INSTALL.md` is the step-by-step plan
+for the four operations that act on it — download, install, update and remove. All
+four are worth reading before a change of any size.
 
 ## 1. Workspace map
 
@@ -24,10 +25,11 @@ crates/
 apps/
   vn-launcher            the eframe shell: owns the world, runs the worker
 xtask/                   cargo xtask ci | fmt | lint | test | version
+scripts/                 run.sh and run.bat for the source folder
 assets/
   catalog/apps.toml      the catalog the launcher ships with
   fonts/                 Inter and JetBrains Mono, under the SIL OFL
-docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, RELEASES
+docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, PLAN, RELEASES
 ```
 
 **Layering is a rule, not a suggestion.**
@@ -101,7 +103,21 @@ enforced by it:
 - `AppStatus::Available` is deliberately **not** counted by `needs_attention()`: an
   app that was never installed is not an update.
 
-## 3. Commands
+## 3. Branches
+
+- **`main`** is what ships, and it is **protected**: pull requests only, linear
+  history, no force pushes, no deletions, and the `Windows` status check required. A
+  pull request into it runs CI — and that is the only place a change is gated: a
+  rebase merge moves `main` to the commit the pull request already tested. A `v*` tag
+  on it runs the release workflow, which calls the same gate and then publishes the
+  Windows archive, the source folder and `SHA256SUMS.txt`.
+- **`dev`** is where work happens. A push to it runs nothing at all, so a
+  work-in-progress commit costs nothing. Opening a pull request from `dev` to `main`
+  runs the gate, which is where it is enforced.
+- A release is cut by merging into `main`, seeing CI green, and tagging. Nothing
+  reaches `main` except through a pull request, including a workflow change.
+
+## 4. Commands
 
 ```bash
 cargo xtask ci        # fmt --check, clippy -D warnings, tests — exactly what CI runs
@@ -124,7 +140,7 @@ touching the HTTP layer or asset matching:
 cargo test -p vnl-native --test live -- --ignored --nocapture
 ```
 
-## 4. Adding a repository
+## 5. Adding a repository
 
 Do not add an app by editing Rust. Add it to `assets/catalog/apps.toml`, or let the
 **Add repository** tab write it into the user's catalog. See `docs/CATALOG.md` and
@@ -133,7 +149,7 @@ Do not add an app by editing Rust. Add it to `assets/catalog/apps.toml`, or let 
 The catalog is data precisely so that this stays true. If you find yourself wanting
 a special case in `catalog.rs` for one repository, the manifest is missing a field.
 
-## 5. Where the tricky parts are
+## 6. Where the tricky parts are
 
 | Concern | File | Why it is subtle |
 |---|---|---|
@@ -147,11 +163,11 @@ a special case in `catalog.rs` for one repository, the manifest is missing a fie
 | Fonts | `ui/src/fonts.rs` | `set_fonts` lands on the *next* pass, so the shell installs fonts before the first frame. Text drawn with an unbound family panics. |
 | Card width | `ui/src/widgets.rs` | A frame's contents must be told the width *minus the padding*. Handing them the full width is what once collapsed the detail page. |
 | TLS | `native/src/http.rs` | With default features off, `RootCerts` must be named explicitly or ureq panics on first use. |
-| Platform differences | anywhere with `#[cfg]` | CI runs Linux and macOS, and a Windows machine cannot see what they see. See below. |
+| Platform differences | anywhere with `#[cfg]` | CI cross-lints the core and the window for Linux and macOS, but not `vnl-native`; a Windows machine cannot see what they see. See below. |
 
-## 6. What a Windows machine cannot see
+## 7. What a Windows machine cannot see
 
-CI builds on three platforms, and two of them will disagree with your machine. The
+CI runs on Windows and cross-lints `vnl-core` and `vnl-ui` for Linux and macOS. The
 first push of this repository failed on Linux *and* macOS with `unused_mut`, in code
 that compiled perfectly on Windows:
 
@@ -186,7 +202,7 @@ reaches your crates, it has checked them. When it cannot, a standalone file carr
 the same `#[cfg]` shape compiled with `rustc --target x86_64-unknown-linux-gnu
 --crate-type lib -D warnings` is enough to reproduce or clear the question.
 
-## 7. Style
+## 8. Style
 
 - British spelling in prose and identifiers (`colour`, `behaviour`, `catalogue` in
   prose; `color` only where it is a field name a person might type).

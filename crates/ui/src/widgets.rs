@@ -229,19 +229,32 @@ fn button_impl(
     let (rect, response) = ui.allocate_exact_size(size, sense);
 
     if ui.is_rect_visible(rect) {
+        let hovered = enabled && response.hovered();
         let fill = if !enabled {
             base.gamma_multiply(0.5)
         } else if response.is_pointer_button_down_on() {
             pressed
-        } else if response.hovered() {
+        } else if hovered {
             hover
         } else {
             base
         };
-        let foreground = if enabled {
-            foreground
-        } else {
+        // The pointer has to change something a person can see without hunting for it:
+        // a secondary button's hairline becomes a boundary, a ghost button's label
+        // brightens, and a primary button lifts one step. A hover that only changes a
+        // shade nobody has memorised reads as a button that did not notice the pointer.
+        let stroke = match (kind, hovered) {
+            (ButtonKind::Secondary, true) => Stroke::new(1.0, palette.border_strong),
+            (ButtonKind::Primary, true) => Stroke::new(1.0, palette.accent_hover),
+            (ButtonKind::Danger, true) => Stroke::new(1.0, crate::theme::Palette::tint(palette.danger, 140)),
+            _ => stroke,
+        };
+        let foreground = if !enabled {
             palette.text_tertiary
+        } else if hovered && matches!(kind, ButtonKind::Ghost) {
+            palette.text_primary
+        } else {
+            foreground
         };
 
         let painter = ui.painter();
@@ -383,6 +396,26 @@ pub fn overline(ui: &mut Ui, theme: &Theme, text: &str) {
             .font(theme.text.micro.clone())
             .color(theme.palette.text_tertiary),
     );
+}
+
+/// A rail group's heading: small, upper-case, and quieter than anything it names.
+pub fn micro_label(ui: &mut Ui, theme: &Theme, text: &str, colour: Color32) {
+    ui.label(
+        RichText::new(text.to_uppercase())
+            .font(theme.text.micro.clone())
+            .color(colour),
+    );
+}
+
+/// A text field for filtering a list, sized for the right-hand end of a page header.
+pub fn search_field(ui: &mut Ui, theme: &Theme, text: &mut String, width: f32) -> Response {
+    ui.add(
+        egui::TextEdit::singleline(text)
+            .hint_text("Search")
+            .desired_width(width)
+            .font(theme.text.body.clone())
+            .margin(Margin::symmetric(SPACE_MD as i8, 7)),
+    )
 }
 
 /// A section heading with an optional explanation.

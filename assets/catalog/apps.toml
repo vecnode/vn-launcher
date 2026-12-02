@@ -5,41 +5,41 @@
 # editing a text file. A user copy at the platform config directory (see
 # docs/CATALOG.md) is merged on top of this one, entry by entry, by `id`.
 #
-# One app ships today, on purpose: it is the only vecnode repository that
-# publishes a release asset the launcher would install, and a catalog of entries
-# that cannot be installed is a catalog that teaches the wrong thing. Add the
-# others from the Add repository tab when their releases follow docs/RELEASES.md.
+# Two apps ship: the vecnode applications whose releases now follow the agreement in
+# docs/RELEASES.md — a `vX.Y.Z` tag, one archive per system, a `SHA256SUMS.txt`, and
+# publication triggered by the tag itself. Both publish for Windows only today, and
+# the launcher says so on any other system rather than offering the source folder.
 #
 # Schema version 1. See docs/MANIFEST.md for every field.
 
 version = 1
 
 # ---------------------------------------------------------------------------
-# vncli — a Rust CLI/TUI, and the reference case for the release conventions
-# described in docs/RELEASES.md.
+# vn-finance — a local-first tax assistant for independent workers in Portugal
 # ---------------------------------------------------------------------------
 [[app]]
-id       = "vncli"
-name     = "vncli"
-tagline  = "Personal management CLI and TUI for researchers"
+id       = "vn-finance"
+name     = "vn-finance"
+tagline  = "Local-first personal accountancy for Portugal"
 description = """
-The `vn` command: git sync, Docker app management, offline AI chat over Ollama,
-system and network tooling, and an MCP server. Releases ship a relocatable
-prebuilt copy, so no Rust toolchain is needed to run it.
+The year's obligations laid out by date, with IVA, withholding and Segurança Social
+worked out from what you invoice. It reads PDF invoices into the record, keeps the
+document beside the figure, and says how much to set aside for IRS.
 
-Published for Windows and Linux only. There is no macOS build, and the launcher
-will say so rather than offer you one.
+One folder of data on one machine. It is not an accountant and never files anything,
+and the window is the only surface it has.
 """
-repo     = "vecnode/vncli"
-color    = "#3B82F6"
+repo     = "vecnode/vn-finance"
+color    = "#1D4ED8"
 order    = 1
 
 [app.install]
-# Release assets are named `vncli-<version>-<triple>.<ext>`.
-stems      = ["vncli"]
-extensions = ["zip", "tar.gz"]
-binary     = "vn"
-docs       = "https://github.com/vecnode/vncli#install"
+# Assets are named `vn-finance-<version>-windows-x86_64.zip` and unpack into a single
+# folder holding the executable and the rule pack it reads.
+stems      = ["vn-finance"]
+extensions = ["zip"]
+binary     = "vnfin"
+docs       = "https://github.com/vecnode/vn-finance"
 
 [app.launch]
 windows = ["{bin}"]
@@ -47,5 +47,42 @@ macos   = ["{bin}"]
 linux   = ["{bin}"]
 
 [app.detect]
-command = "vn"
-paths   = ["{install}/vn", "{install}/vn.exe"]
+command = "vnfin"
+paths   = ["{install}/vnfin.exe", "{install}/vnfin"]
+
+# ---------------------------------------------------------------------------
+# vn-ranger — what is running, what starts itself, and what is listening
+# ---------------------------------------------------------------------------
+[[app]]
+id       = "vn-ranger"
+name     = "vn-ranger"
+tagline  = "A quiet ranger for your machine"
+description = """
+Reads what is running, what starts without a person clicking it, which sockets are
+listening, and which rule pack is loaded — then says what it saw, with the evidence
+beside each finding.
+
+It has no network code of its own. Everything it learns stays on the machine, and the
+release carries a source folder for macOS and Linux as well as the Windows build.
+"""
+repo     = "vecnode/vn-ranger"
+color    = "#F26A21"
+order    = 2
+
+[app.install]
+# `vn-ranger-<version>-windows-x86_64.zip` is the build. The same release attaches
+# `vn-ranger-<version>-source.zip`, which is a tagged tree with a run script, not a
+# binary for any system — `asset::choose` rejects a source archive by name.
+stems      = ["vn-ranger"]
+extensions = ["zip"]
+binary     = "vn-ranger"
+docs       = "https://github.com/vecnode/vn-ranger#install"
+
+[app.launch]
+windows = ["{bin}"]
+macos   = ["{bin}"]
+linux   = ["{bin}"]
+
+[app.detect]
+command = "vn-ranger"
+paths   = ["{install}/vn-ranger.exe", "{install}/vn-ranger"]

@@ -11,9 +11,9 @@ layers merge; this document is the field list.
 version = 1
 
 [[app]]
-id   = "vncli"
-name = "vncli"
-repo = "vecnode/vncli"
+id   = "vn-finance"
+name = "vn-finance"
+repo = "vecnode/vn-finance"
 ```
 
 | Key | Type | Required | Meaning |
@@ -30,7 +30,7 @@ the document rather than as the absence of one:
 
 ```toml
 version = 1
-removed = ["vncli"]
+removed = ["vn-finance"]
 ```
 
 - Ids are matched case-insensitively and trimmed; an id that names nothing is ignored
@@ -86,7 +86,9 @@ For each attached file, the launcher:
 1. rejects anything whose extension is not in the accepted list;
 2. splits the lower-cased name into **tokens** on every non-alphanumeric character;
 3. rejects the file if a token names a *different* operating system or CPU;
-4. scores what remains:
+4. rejects a **source archive** — a token `source` or `src` — because a tagged tree is
+   not a build for any system, even when it is the only archive that names no platform;
+5. scores what remains:
    - **+16** if the name begins with one of `stems`;
    - **+8** if it names this operating system;
    - **+4** if it names this architecture, **+2** if it names none;
@@ -109,7 +111,7 @@ Token matching rather than substring matching is not a detail: `darwin` contains
 | ARM 64 | `aarch64`, `arm64` |
 | x86 | `i686`, `i386`, `x86`, `win32` |
 
-Rust target triples work as they are: `vncli-0.1.0-x86_64-pc-windows-msvc.zip`
+Rust target triples work as they are: `vn-finance-0.1.7-windows-x86_64.zip`
 contains the Windows and x86-64 tokens.
 
 ### `[app.launch]` — how the app is started
@@ -132,7 +134,7 @@ substituted:
 The table is **optional, and its absence is meaningful**: an app that installs into
 something else rather than running on its own — a plugin pack, a library — declares no
 launch command, and the launcher then offers to install it without pretending it can start
-it. (`vncode`, which the launcher used to ship, was exactly that shape.)
+it.
 
 A vector whose first element contains a path separator is a portability smell; the
 catalog test suite checks for it. Use `{bin}` or a bare command name.
@@ -141,8 +143,8 @@ catalog test suite checks for it. Use `{bin}` or a bare command name.
 
 ```toml
 [app.detect]
-command = "vn"
-paths   = ["{install}/vn", "{install}/vn.exe"]
+command = "vnfin"
+paths   = ["{install}/vnfin.exe", "{install}/vnfin"]
 ```
 
 | Key | Type | Meaning |
@@ -180,24 +182,25 @@ catalog is used for whatever could not be read.
 version = 1
 
 [[app]]
-id          = "vncli"
-name        = "vncli"
-tagline     = "Personal management CLI and TUI for researchers"
+id          = "vn-finance"
+name        = "vn-finance"
+tagline     = "Local-first personal accountancy for Portugal"
 description = """
-The `vn` command: git sync, Docker app management, offline AI chat over Ollama,
-system and network tooling, and an MCP server.
+The year's obligations laid out by date, with IVA, withholding and Segurança Social
+worked out from what you invoice. It reads PDF invoices into the record, keeps the
+document beside the figure, and says how much to set aside for IRS.
 """
-repo        = "vecnode/vncli"
-homepage    = "https://github.com/vecnode/vncli"
-color       = "#3B82F6"
+repo        = "vecnode/vn-finance"
+homepage    = "https://github.com/vecnode/vn-finance"
+color       = "#1D4ED8"
 kind        = "release"
 order       = 1
 
 [app.install]
-stems      = ["vncli"]
-extensions = ["zip", "tar.gz"]
-binary     = "vn"
-docs       = "https://github.com/vecnode/vncli#install"
+stems      = ["vn-finance"]
+extensions = ["zip"]
+binary     = "vnfin"
+docs       = "https://github.com/vecnode/vn-finance"
 
 [app.launch]
 windows = ["{bin}"]
@@ -205,9 +208,11 @@ macos   = ["{bin}"]
 linux   = ["{bin}"]
 
 [app.detect]
-command = "vn"
-paths   = ["{install}/vn", "{install}/vn.exe"]
+command = "vnfin"
+paths   = ["{install}/vnfin.exe", "{install}/vnfin"]
 ```
 
-That is the entry `assets/catalog/apps.toml` actually ships for `vncli`, copied here
-so the reference and the real thing can be compared.
+That is the shape `assets/catalog/apps.toml` ships for `vn-finance`; the real entry's
+`description` carries one more paragraph, and `homepage` is left out because it defaults
+to the repository. The other shipped entry, `vn-ranger`, differs only in its id, tagline,
+colour, stem, binary and command; the second half of `apps.toml` is the whole of it.

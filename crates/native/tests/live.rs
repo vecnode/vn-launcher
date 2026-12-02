@@ -46,7 +46,7 @@ fn the_live_feed_reads_every_shipped_app() {
                 panic!("{} could not be read: {reason}", entry.id);
             }
             Availability::NoReleases => {
-                // Legitimate: `vn-finance` and `vn-mediabus` publish nothing yet.
+                // Legitimate: a repository that publishes nothing is still tracked.
                 println!("   (no releases published)");
             }
             Availability::Release(info) => {
@@ -67,13 +67,13 @@ fn the_live_repository_check_tells_missing_from_empty() {
     let client = Client::new();
 
     let present = client.get_json(
-        &vnl_core::Repo::parse("vecnode/vncli")
+        &vnl_core::Repo::parse("vecnode/vn-ranger")
             .expect("a repository")
             .api_repo_url(),
         vnl_native::http::MAX_PROBE_BYTES,
     );
     match present {
-        Ok((status, _)) => assert_eq!(status, 200, "vecnode/vncli should exist"),
+        Ok((status, _)) => assert_eq!(status, 200, "vecnode/vn-ranger should exist"),
         Err(error) => panic!("the repository endpoint could not be reached: {error}"),
     }
 
