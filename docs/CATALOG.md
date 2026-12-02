@@ -29,14 +29,14 @@ launcher minding.
 ## Merging
 
 An entry with the same `id` as a built-in one **replaces** it entirely. That is what
-makes it possible to point `vncli` at your own fork, or give an app a colour you
+makes it possible to point `vn-finance` at your own fork, or give an app a colour you
 prefer, without touching the built-in file:
 
 ```toml
 [[app]]
-id    = "vncli"
-name  = "vncli (my fork)"
-repo  = "someone/vncli"
+id    = "vn-finance"
+name  = "vn-finance (my fork)"
+repo  = "someone/vn-finance"
 color = "#ff0000"
 ```
 
@@ -47,17 +47,20 @@ apps down the grid.
 If the file cannot be read, the launcher says so in a notice and carries on with the
 built-in catalog. A broken catalog is never a failure to start.
 
-## The app that ships
+## The apps that ship
 
 | id | Repository | Colour | Notes |
 |---|---|---|---|
-| `vncli` | `vecnode/vncli` | `#3B82F6` | The reference case for the release convention, and the only vecnode repository whose releases the launcher would install today. |
+| `vn-finance` | `vecnode/vn-finance` | `#1D4ED8` | A local-first tax assistant for independent workers in Portugal. Publishes a Windows archive and a `SHA256SUMS.txt` on a `vX.Y.Z` tag. |
+| `vn-ranger` | `vecnode/vn-ranger` | `#F26A21` | Reads what is running, what starts on its own and what is listening. Publishes a Windows build, a source folder for macOS and Linux, and `SHA256SUMS.txt`. |
 
-One app, on purpose. The launcher used to track four, and three of them published
-nothing the launcher could install: `vncode` is a DeepSeek Harness plugin pack, and
-`vn-finance` and `vn-mediabus` have no releases at all. A catalog of entries that can only
-be pointed at is a catalog that teaches the wrong thing about what the launcher is for, so
-they are added from the **Add repository** tab by anyone who wants them instead.
+Both are declared here because both now answer the questions in
+[`RELEASES.md`](RELEASES.md): a `vX.Y.Z` tag, one archive per system, a checksum file,
+and publication triggered by the tag itself. Neither publishes a build for macOS or
+Linux; the launcher says so on those systems instead of offering the source folder.
+
+An app whose repository publishes nothing is still worth adding: the launcher tracks
+it, reports *"no releases yet"*, and will notice the moment that changes.
 
 ## Removing an app
 
@@ -68,7 +71,7 @@ from it:
 
 ```toml
 version = 1
-removed = ["vncli"]
+removed = ["vn-finance"]
 ```
 
 `removed` is a list of ids. It is applied **after** every layer has been merged, which is
@@ -77,7 +80,7 @@ a tombstone rather than a deletion. Adding the same repository again takes its i
 of the list.
 
 Removing also deletes the copy the launcher installed, if it installed one:
-`<data>/apps/<id>/`, and nothing else. An app it merely found — on `PATH`, in a folder you
+`<suite>/apps/<id>/`, and nothing else. An app it merely found — on `PATH`, in a folder you
 named, in a clone — is never touched. The confirmation names the folder before it goes.
 `docs/INSTALL.md` §8 is the full account of what removal may and may not reach.
 

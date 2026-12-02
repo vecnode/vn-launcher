@@ -32,11 +32,10 @@ mod settings;
 mod shell;
 mod worker;
 
-/// The window's starting size.
-const STARTING_SIZE: [f32; 2] = [1180.0, 780.0];
-
-/// The smallest the window may be made before the layout stops reflowing.
-const MINIMUM_SIZE: [f32; 2] = [900.0, 600.0];
+/// The window sizes live in the interface crate, not here: the render test measures
+/// the layout at the smallest size the window allows, and the two numbers have to be
+/// the same ones the shell opens with.
+use vnl_ui::{WINDOW_MIN, WINDOW_START};
 
 /// The application's own mark, as unmultiplied RGBA.
 ///
@@ -60,8 +59,8 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title("vn-launcher")
             .with_app_id("vn-launcher")
-            .with_inner_size(STARTING_SIZE)
-            .with_min_inner_size(MINIMUM_SIZE)
+            .with_inner_size(WINDOW_START)
+            .with_min_inner_size(WINDOW_MIN)
             .with_icon(egui::IconData {
                 rgba: LOGO_RGBA.to_vec(),
                 width: LOGO_SIZE,

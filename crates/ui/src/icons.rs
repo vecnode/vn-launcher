@@ -41,6 +41,8 @@ pub enum Icon {
     Trash,
     /// A plus: add.
     Plus,
+    /// A padlock: something stays on this machine.
+    Lock,
     /// Four squares: a grid of cards.
     Grid,
     /// Three stacked bars: a list of rows.
@@ -201,6 +203,16 @@ pub fn paint(painter: &Painter, icon: Icon, rect: Rect, color: Color32, width: f
         Icon::Plus => {
             canvas.line((12.0, 4.6), (12.0, 19.4), stroke);
             canvas.line((4.6, 12.0), (19.4, 12.0), stroke);
+        }
+        Icon::Lock => {
+            // The shackle sits on the body's top edge rather than through it, so the two
+            // read as one object at twelve pixels.
+            canvas.path(
+                &[(5.0, 10.6), (19.0, 10.6), (19.0, 20.8), (5.0, 20.8)],
+                stroke,
+                true,
+            );
+            canvas.arc((12.0, 10.6), 4.0, 180.0, 360.0, stroke, 16);
         }
         Icon::Grid => {
             // Four squares with a gutter, rather than one square with a cross through it:

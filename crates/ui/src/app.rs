@@ -1,22 +1,28 @@
-//! The interface root: the navigation, the frame, and the dispatcher.
+//! The interface root: the frame, the rail and the dispatcher.
 //!
 //! [`Ui`] holds only what is a matter of *what is on screen* — which tab, what has
 //! been typed, what is selected. Everything else arrives in a [`World`] and leaves
 //! as an [`Action`], so this file never reads a config file, never makes a request
 //! and never starts a process.
 //!
+//! The frame is the suite's: a top bar carrying the mark and the product name, a rail
+//! of grouped destinations below it, a page header inside the content, and a foot that
+//! states what the window does with a network. vn-finance and vn-ranger draw the same
+//! frame, which is what makes the three applications feel like one family rather than
+//! three programs that happen to be written in Rust.
+//!
 //! egui 0.36 lays panels out *inside a `Ui`* rather than against a `Context`, which
 //! is why [`Ui::show`] takes one: the shell's `eframe::App::ui` hands it the root.
 
-use egui::{Color32, CornerRadius, Margin, Rect, RichText, Sense, pos2, vec2};
+use egui::{CornerRadius, Layout, Margin, Rect, RichText, Sense, pos2, vec2};
 
 use crate::icons::{self, Icon};
-use crate::model::{Action, LibraryView, ProbeReport, Tab, World};
+use crate::model::{Action, LibraryView, ProbeReport, Tab, Tone, World};
 use crate::theme::{
-    Palette, RADIUS_MD, SIDEBAR_WIDTH, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TOPBAR_HEIGHT,
-    Theme, ThemeChoice,
+    CONTENT_MARGIN, CONTENT_MAX_WIDTH, Palette, RADIUS_LG, RAIL_FOOT, RAIL_ROW, SIDEBAR_WIDTH, SPACE_LG,
+    SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, TOPBAR_HEIGHT, Theme, ThemeChoice,
 };
-use crate::views;
+use crate::views::{self};
 use crate::widgets::{self, ButtonKind};
 
 /// The interface's own state.
@@ -44,8 +50,6 @@ pub struct Ui {
     pub probe: Option<ProbeReport>,
     /// Whether a probe is in flight.
     pub probing: bool,
-    /// Whether the About panel is open.
-    pub show_about: bool,
     /// Whether the check-for-updates confirmation is open.
     pub confirm_check: bool,
     /// The theme last installed, so the style is not rebuilt every frame.
@@ -68,7 +72,6 @@ impl Ui {
             local_input: String::new(),
             probe: None,
             probing: false,
-            show_about: false,
             confirm_check: false,
             applied: None,
         }
@@ -79,9 +82,23 @@ impl Ui {
         let mut actions = Vec::new();
         let ctx = root.ctx().clone();
         let theme = self.sync_theme(&ctx);
+        // The title bar is the one surface egui does not paint; on Windows its caption
+        // needs a second message once the window is up. See `theme::refresh_window_theme`.
+        crate::theme::refresh_window_theme(&ctx);
 
-        // The rail is added first so it runs the full height of the window, with the
-        // content's own bar beside it rather than above it.
+        // The top bar first, so it runs the whole width of the window and the rail
+        // starts beneath it — the arrangement vn-finance and vn-ranger use.
+        egui::Panel::top("vnl-top")
+            .exact_size(TOPBAR_HEIGHT)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(
+                egui::Frame::new()
+                    .fill(theme.palette.bg_panel)
+                    .inner_margin(Margin::symmetric(SPACE_XL as i8, SPACE_SM as i8)),
+            )
+            .show(root, |ui| self.top_bar(ui, &theme, world));
+
         egui::Panel::left("vnl-nav")
             .exact_size(SIDEBAR_WIDTH)
             .resizable(false)
@@ -89,44 +106,26 @@ impl Ui {
             .frame(
                 egui::Frame::new()
                     .fill(theme.palette.bg_panel)
-                    .inner_margin(Margin::same(SPACE_MD as i8)),
+                    .inner_margin(Margin::ZERO),
             )
             .show(root, |ui| self.rail(ui, &theme, world, &mut actions));
-
-        egui::Panel::top("vnl-top")
-            .exact_size(TOPBAR_HEIGHT)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(
-                egui::Frame::new()
-                    .fill(theme.palette.bg_base)
-                    .inner_margin(Margin::symmetric(SPACE_XL as i8, 0)),
-            )
-            .show(root, |ui| self.top_bar(ui, &theme, world, &mut actions));
 
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
                     .fill(theme.palette.bg_base)
-                    .inner_margin(Margin {
-                        left: SPACE_XL as i8,
-                        right: SPACE_XL as i8,
-                        top: SPACE_LG as i8,
-                        bottom: SPACE_XL as i8,
-                    }),
+                    .inner_margin(Margin::symmetric(CONTENT_MARGIN as i8, SPACE_LG as i8)),
             )
             .show(root, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        self.notices(ui, &theme, world, &mut actions);
+                        // A maximum, not a width: on a narrower window the viewport wins.
+                        ui.set_max_width(ui.available_width().min(CONTENT_MAX_WIDTH));
                         self.content(ui, &theme, world, &mut actions);
                     });
             });
 
-        if self.show_about {
-            self.about_window(&ctx, &theme, &mut actions);
-        }
         if self.confirm_check {
             self.confirm_window(&ctx, &theme, world, &mut actions);
         }
@@ -134,6 +133,7 @@ impl Ui {
             self.remove_window(&ctx, &theme, world, &mut actions);
         }
 
+        self.shortcuts(&ctx);
         actions
     }
 
@@ -152,216 +152,308 @@ impl Ui {
         theme
     }
 
-    /// The navigation rail.
-    fn rail(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
-        ui.add_space(SPACE_XS);
-        self.wordmark(ui, theme);
-        ui.add_space(SPACE_XL);
+    /// The bar above the whole window: the product, and the one action that reads it.
+    ///
+    /// The page's own title lives in the content header, not here. Two titles for one
+    /// window was the old arrangement, and it made the page look as though it started
+    /// twice.
+    fn top_bar(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World) {
+        let palette = theme.palette;
+        ui.horizontal_centered(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
+            icons::paint(ui.painter(), Icon::Crystal, rect, palette.text_primary, 0.0);
+            ui.add_space(SPACE_MD);
 
-        let attention = world.attention_count();
-        for tab in Tab::ALL {
-            let count = match tab {
-                Tab::Library => Some(world.apps.len()).filter(|n| *n > 0),
-                Tab::Updates => Some(attention).filter(|n| *n > 0),
-                Tab::Discover | Tab::Settings => None,
-            };
-            self.rail_item(ui, theme, tab, count, tab == self.tab, actions);
-            ui.add_space(2.0);
-        }
+            ui.vertical(|ui| {
+                // Two lines that belong together: the window's gap is a paragraph gap,
+                // and here it would separate a name from its own sentence.
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(
+                    RichText::new("vn-launcher")
+                        .font(theme.text.title.clone())
+                        .color(palette.text_primary),
+                );
+                ui.label(
+                    RichText::new("One window for the personal applications.")
+                        .font(theme.text.small.clone())
+                        .color(palette.text_tertiary),
+                );
+            });
 
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-            ui.add_space(SPACE_XS);
-            if widgets::button_full(ui, theme, ButtonKind::Ghost, Some(Icon::Info), "About", true).clicked() {
-                self.show_about = true;
-            }
-            ui.add_space(SPACE_SM);
-            ui.label(
-                RichText::new(format!("vn-launcher {}", vnl_core::VERSION))
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_tertiary),
-            );
-            ui.add_space(SPACE_XS);
-            let summary = if world.busy {
-                "checking…".to_owned()
-            } else {
-                match world.checked_at {
-                    Some(at) => format!(
-                        "{} apps · checked {}",
-                        world.apps.len(),
-                        vnl_core::time::describe_age(at, now_unix())
-                    ),
-                    None => format!("{} apps · not checked yet", world.apps.len()),
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                let check = widgets::button(
+                    ui,
+                    theme,
+                    ButtonKind::Primary,
+                    Some(Icon::Refresh),
+                    "Check for updates",
+                    !world.busy,
+                );
+                if check.clicked() {
+                    // Reading every repository is one request each against an anonymous
+                    // rate limit, so it asks first rather than spending them on a click
+                    // that was only meant to look.
+                    self.confirm_check = true;
                 }
-            };
-            ui.label(
-                RichText::new(summary)
-                    .font(theme.text.micro.clone())
-                    .color(theme.palette.text_tertiary),
-            );
+                check.on_hover_text(
+                    "Read every repository's public releases. It asks before spending a request.",
+                );
+
+                if world.busy {
+                    ui.add_space(SPACE_MD);
+                    ui.spinner();
+                    ui.label(
+                        RichText::new("Reading releases…")
+                            .font(theme.text.small.clone())
+                            .color(palette.text_tertiary),
+                    );
+                } else if let Some(at) = world.checked_at {
+                    ui.add_space(SPACE_MD);
+                    ui.label(
+                        RichText::new(format!(
+                            "Checked {}",
+                            vnl_core::time::describe_age(at, now_unix())
+                        ))
+                        .font(theme.text.small.clone())
+                        .color(palette.text_tertiary),
+                    );
+                }
+
+                if world.offline {
+                    ui.add_space(SPACE_MD);
+                    widgets::badge(ui, theme, "Offline", Tone::Warning);
+                }
+            });
         });
     }
 
-    /// The product mark at the top of the rail.
+    /// The rail: three groups of destinations, then the foot that states the privacy.
     ///
-    /// The mark itself, in the interface's own ink — not a coloured tile. There is one
-    /// mark now: this is the same geometry `assets/logo/` ships and the window icon
-    /// carries, and a second, blue treatment of an older glyph in the corner of the
-    /// window was the previous identity lingering after the rest had moved on.
-    fn wordmark(&self, ui: &mut egui::Ui, theme: &Theme) {
-        ui.horizontal(|ui| {
-            let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-            // `Icon::Crystal` scales its own stroke from the box it is given, so there is
-            // no width to pass. See the variant's own documentation.
-            icons::paint(ui.painter(), Icon::Crystal, rect, theme.palette.text_primary, 0.0);
-            ui.add_space(SPACE_SM);
-            ui.label(
-                RichText::new("vn-launcher")
-                    .font(theme.text.heading.clone())
-                    .color(theme.palette.text_primary),
-            );
-        });
+    /// No brand here. The top bar already says "vn-launcher", and a second copy at the
+    /// top of the rail was two titles for one window. The foot is a panel of its own,
+    /// so the version stays at the bottom however many groups the rail holds.
+    fn rail(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
+        // A navigation list is not a page of prose: the rows are 34 high on their own,
+        // and the 8-point gap the rest of the window uses turns five rows into a list
+        // that needs the height of a laptop.
+        ui.spacing_mut().item_spacing.y = 2.0;
+
+        egui::Panel::bottom("vnl-rail-foot")
+            .exact_size(RAIL_FOOT)
+            .frame(
+                egui::Frame::new()
+                    .fill(theme.palette.bg_panel)
+                    .inner_margin(Margin::symmetric(18, 10)),
+            )
+            .show(ui, |ui| self.rail_foot(ui, theme));
+
+        let counters = Counters::new(world);
+        let mut previous_group = "";
+        for tab in Tab::ALL {
+            if tab.group() != previous_group {
+                ui.add_space(SPACE_MD);
+                ui.horizontal(|ui| {
+                    ui.add_space(18.0);
+                    widgets::micro_label(ui, theme, tab.group(), theme.palette.text_tertiary);
+                });
+                ui.add_space(2.0);
+                previous_group = tab.group();
+            }
+            self.rail_item(ui, theme, tab, counters.count_for(tab), actions);
+        }
     }
 
     /// One destination in the rail.
+    ///
+    /// Selected is a tinted row with a three-point bar at the very left, which is the
+    /// same treatment vn-ranger gives its rail. The row does not round its corners:
+    /// the bar has to reach the rail's edge to read as a margin marker rather than as
+    /// a floating button.
     fn rail_item(
-        &self,
+        &mut self,
         ui: &mut egui::Ui,
         theme: &Theme,
         tab: Tab,
-        count: Option<usize>,
-        selected: bool,
+        count: Option<(usize, bool)>,
         actions: &mut Vec<Action>,
     ) {
-        let height = 36.0;
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+        let palette = theme.palette;
+        let selected = self.tab == tab;
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), RAIL_ROW), Sense::click());
 
         if ui.is_rect_visible(rect) {
-            let fill = if selected {
-                Palette::tint(theme.palette.accent, if theme.dark { 46 } else { 30 })
+            if selected {
+                ui.painter().rect_filled(
+                    rect,
+                    CornerRadius::ZERO,
+                    Palette::tint(palette.accent, if theme.dark { 42 } else { 28 }),
+                );
+                ui.painter().rect_filled(
+                    Rect::from_min_size(rect.min, vec2(3.0, rect.height())),
+                    CornerRadius::ZERO,
+                    palette.accent,
+                );
             } else if response.hovered() {
-                theme.palette.bg_hover
-            } else {
-                Color32::TRANSPARENT
-            };
-            if fill != Color32::TRANSPARENT {
                 ui.painter()
-                    .rect_filled(rect, CornerRadius::same(RADIUS_MD), fill);
+                    .rect_filled(rect, CornerRadius::ZERO, palette.bg_hover);
             }
 
             let foreground = if selected {
-                theme.palette.accent
+                palette.accent
             } else {
-                theme.palette.text_secondary
+                palette.text_secondary
             };
+            let icon_rect =
+                Rect::from_min_size(pos2(rect.left() + 18.0, rect.center().y - 7.5), vec2(15.0, 15.0));
+            icons::paint(
+                ui.painter(),
+                tab.icon(),
+                icon_rect,
+                if selected {
+                    palette.accent
+                } else {
+                    palette.text_tertiary
+                },
+                1.5,
+            );
 
-            let mut left = rect.left() + SPACE_MD;
-            let icon_rect = Rect::from_min_size(pos2(left, rect.center().y - 8.0), vec2(16.0, 16.0));
-            icons::paint(ui.painter(), tab.icon(), icon_rect, foreground, 1.6);
-            left += 16.0 + SPACE_SM;
-
-            let galley =
+            let label =
                 ui.painter()
-                    .layout_no_wrap(tab.label().to_owned(), theme.text.label.clone(), foreground);
-            let text_width = galley.size().x;
-            let text_y = rect.center().y - galley.size().y / 2.0;
-            ui.painter().galley(pos2(left, text_y), galley, foreground);
+                    .layout_no_wrap(tab.label().to_owned(), theme.text.body.clone(), foreground);
+            let label_left = rect.left() + 43.0;
+            let label_width = label.size().x;
+            ui.painter().galley(
+                pos2(label_left, rect.center().y - label.size().y / 2.0),
+                label,
+                foreground,
+            );
 
-            if let Some(count) = count {
-                let badge = ui.painter().layout_no_wrap(
-                    count.to_string(),
-                    theme.text.micro.clone(),
-                    theme.palette.text_secondary,
-                );
-                let width = badge.size().x.max(8.0) + SPACE_SM;
+            if let Some((value, urgent)) = count.filter(|(value, _)| *value > 0) {
+                let (ink, fill) = if urgent {
+                    (palette.danger, Palette::tint(palette.danger, 40))
+                } else {
+                    (palette.text_secondary, palette.bg_active)
+                };
+                let badge = ui
+                    .painter()
+                    .layout_no_wrap(value.to_string(), theme.text.micro.clone(), ink);
+                let size = badge.size() + vec2(12.0, 3.0);
                 let badge_rect = Rect::from_min_size(
-                    pos2(rect.right() - SPACE_MD - width, rect.center().y - 9.0),
-                    vec2(width, 18.0),
+                    pos2(rect.right() - 18.0 - size.x, rect.center().y - size.y / 2.0),
+                    size,
                 );
-                if badge_rect.left() > left + text_width + SPACE_SM {
-                    ui.painter()
-                        .rect_filled(badge_rect, CornerRadius::same(9), theme.palette.bg_active);
+                // Only if there is room between the label and the edge. A badge that
+                // landed on the word it counts would be worse than no badge.
+                if badge_rect.left() > label_left + label_width + SPACE_SM {
+                    ui.painter().rect_filled(badge_rect, CornerRadius::same(9), fill);
                     ui.painter().galley(
                         pos2(
-                            badge_rect.center().x - badge.size().x / 2.0,
+                            badge_rect.left() + 6.0,
                             badge_rect.center().y - badge.size().y / 2.0,
                         ),
                         badge,
-                        theme.palette.text_secondary,
+                        ink,
                     );
                 }
             }
         }
 
         if response.clicked() {
+            self.tab = tab;
+            if tab == Tab::Library {
+                // Pressing the destination you are already inside means "show me the
+                // library", not "keep the detail page I left open".
+                self.selected = None;
+            }
             actions.push(Action::SetTab(tab));
         }
-        response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        response
+            .on_hover_text(tab.subtitle())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
     }
 
-    /// The bar above the content.
-    fn top_bar(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
-        ui.horizontal_centered(|ui| {
-            let title = match (&self.tab, &self.selected) {
-                (Tab::Library, Some(id)) => world
-                    .app(id)
-                    .map_or_else(|| "Library".to_owned(), |card| card.entry.name.clone()),
-                (tab, _) => tab.label().to_owned(),
-            };
+    /// The foot of the rail: what leaves this machine, and which build this is.
+    fn rail_foot(&self, ui: &mut egui::Ui, theme: &Theme) {
+        let palette = theme.palette;
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+            icons::paint(ui.painter(), Icon::Lock, rect, palette.success, 1.4);
+            ui.add_space(SPACE_XS);
             ui.label(
-                RichText::new(title)
-                    .font(theme.text.title.clone())
-                    .color(theme.palette.text_primary),
+                RichText::new("No account · no telemetry")
+                    .font(theme.text.micro.clone())
+                    .color(palette.text_tertiary),
             );
+        });
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(format!("vn-launcher {}", vnl_core::VERSION))
+                .font(theme.text.micro.clone())
+                .color(palette.text_tertiary),
+        );
+    }
 
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let refresh = widgets::button(
-                    ui,
-                    theme,
-                    ButtonKind::Secondary,
-                    Some(Icon::Refresh),
-                    "Check for updates",
-                    !world.busy,
+    /// The page's heading: its title, one line saying what it answers, and the
+    /// controls that belong to the page itself.
+    fn page_header(&mut self, ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
+        let title = self.tab.label();
+        // The Library is a collection, not a question: its title and its cards are the
+        // whole page, and a sentence explaining that repositories are repositories was
+        // text between a person and what they came for. Every other page keeps the one
+        // line that says what it answers.
+        let subtitle = if self.tab == Tab::Library {
+            ""
+        } else {
+            self.tab.subtitle()
+        };
+        let palette = theme.palette;
+
+        ui.horizontal(|ui| {
+            // The library's own controls sit at the right end of this row, so the
+            // heading is told how much of the width is not its own. Without that the
+            // title runs beneath the search field on a narrow window.
+            let trailing = if self.tab == Tab::Library { 340.0 } else { 0.0 };
+            let heading_width = (ui.available_width() - trailing).max(220.0);
+            ui.vertical(|ui| {
+                ui.set_width(heading_width);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(
+                    RichText::new(title)
+                        .font(theme.text.display.clone())
+                        .color(palette.text_primary),
                 );
-                if refresh.clicked() {
-                    // Reading every repository is one request each against an anonymous
-                    // rate limit, so it asks first rather than spending them on a click
-                    // that was only meant to look.
-                    self.confirm_check = true;
-                }
-
-                if world.busy {
-                    ui.add_space(SPACE_SM);
-                    ui.spinner();
-                }
-
-                if matches!(self.tab, Tab::Library | Tab::Updates) {
-                    ui.add_space(SPACE_MD);
-                    let search = egui::TextEdit::singleline(&mut self.search)
-                        .hint_text("Search")
-                        .desired_width(240.0)
-                        .font(theme.text.body.clone())
-                        .margin(Margin::symmetric(SPACE_SM as i8, 6));
-                    ui.add(search);
-                }
-
-                // The layout applies to the library itself, so it is offered beside the
-                // library and not on the detail page, where a card or a row is not what is
-                // on screen. Right-to-left, so this lands between the search field and the
-                // check button.
-                if self.tab == Tab::Library && self.selected.is_none() {
-                    ui.add_space(SPACE_SM);
-                    for view in LibraryView::ALL.into_iter().rev() {
-                        let selected = self.view == view;
-                        let response =
-                            widgets::icon_toggle(ui, theme, view.icon(), selected, view.label(), true);
-                        if response.clicked() && !selected {
-                            self.view = view;
-                            actions.push(Action::SetLibraryView(view));
-                        }
-                    }
+                if !subtitle.is_empty() {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(subtitle)
+                                .font(theme.text.small.clone())
+                                .color(palette.text_secondary),
+                        )
+                        .wrap_mode(egui::TextWrapMode::Truncate),
+                    );
                 }
             });
+
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                if self.tab != Tab::Library {
+                    return;
+                }
+                // The layout applies to the library itself, so the toggle is offered
+                // beside the library and not on a page that is not a collection.
+                for view in LibraryView::ALL.into_iter().rev() {
+                    let selected = self.view == view;
+                    let response = widgets::icon_toggle(ui, theme, view.icon(), selected, view.label(), true);
+                    if response.clicked() && !selected {
+                        self.view = view;
+                        actions.push(Action::SetLibraryView(view));
+                    }
+                    ui.add_space(SPACE_XS);
+                }
+                ui.add_space(SPACE_SM);
+                widgets::search_field(ui, theme, &mut self.search, 240.0);
+            });
         });
+        ui.add_space(SPACE_LG);
     }
 
     /// Messages from the shell.
@@ -378,94 +470,45 @@ impl Ui {
         ui.add_space(SPACE_XS);
     }
 
-    /// The view for the current destination.
+    /// The page itself, or the one app's detail page.
     fn content(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
+        let detail =
+            self.tab == Tab::Library && self.selected.as_deref().is_some_and(|id| world.app(id).is_some());
+        if self.tab == Tab::Library && self.selected.is_some() && !detail {
+            // The app was removed between the click and this frame.
+            self.selected = None;
+        }
+
+        if !detail {
+            self.page_header(ui, theme, actions);
+        }
+        self.notices(ui, theme, world, actions);
+
         match self.tab {
             Tab::Library => match self.selected.clone() {
-                Some(id) if world.app(&id).is_some() => {
-                    views::detail::show(ui, theme, world, self, actions);
-                }
-                Some(_) => {
-                    self.selected = None;
-                    views::library::show(ui, theme, world, self, actions);
-                }
-                None => views::library::show(ui, theme, world, self, actions),
+                Some(_) if detail => views::detail::show(ui, theme, world, self, actions),
+                _ => views::library::show(ui, theme, world, &self.search, self.view, actions),
             },
-            Tab::Updates => views::updates::show(ui, theme, world, self, actions),
+            Tab::Updates => views::updates::show(ui, theme, world, actions),
             Tab::Discover => views::discover::show(ui, theme, world, self, actions),
             Tab::Settings => views::settings::show(ui, theme, world, self, actions),
+            Tab::About => views::about::show(ui, theme, world, actions),
         }
     }
 
-    /// A modal with the version and where things live.
-    ///
-    /// Shown against the `Context` rather than the root `Ui`, because a window is an
-    /// area of its own rather than a region of the panels.
-    fn about_window(&mut self, ctx: &egui::Context, theme: &Theme, actions: &mut Vec<Action>) {
-        let mut open = true;
-        let frame = egui::Frame::new()
-            .fill(theme.palette.bg_elevated)
-            .stroke(egui::Stroke::new(1.0, theme.palette.border_subtle))
-            .corner_radius(CornerRadius::same(crate::theme::RADIUS_LG))
-            .inner_margin(Margin::same(SPACE_XL as i8));
-
-        egui::Window::new("About vn-launcher")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
-            .frame(frame)
-            .show(ctx, |ui| {
-                ui.set_max_width(400.0);
-
-                // The mark, centred above the name.
-                ui.vertical_centered(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
-                    icons::paint(ui.painter(), Icon::Crystal, rect, theme.palette.text_primary, 0.0);
-                });
-                ui.add_space(SPACE_MD);
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new(format!("vn-launcher {}", vnl_core::VERSION))
-                            .font(theme.text.title.clone())
-                            .color(theme.palette.text_primary),
-                    );
-                });
-                ui.add_space(SPACE_SM);
-                ui.label(
-                    RichText::new(
-                        "Tracks the GitHub repositories you add, reads their public releases, \
-                         and starts what is already installed. No account, no token, no sign-in.",
-                    )
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_secondary),
-                );
-                ui.add_space(SPACE_LG);
-                if widgets::button_full(
-                    ui,
-                    theme,
-                    ButtonKind::Secondary,
-                    Some(Icon::External),
-                    "Repository",
-                    true,
-                )
-                .clicked()
-                {
-                    actions.push(Action::OpenUrl(format!(
-                        "https://github.com/{}",
-                        crate::LAUNCHER_REPO
-                    )));
-                }
-                ui.add_space(SPACE_SM);
-                if widgets::button_full(ui, theme, ButtonKind::Ghost, Some(Icon::Close), "Close", true)
-                    .clicked()
-                {
-                    self.show_about = false;
-                }
-            });
-
-        if !open {
-            self.show_about = false;
+    /// Ctrl+1..5 walks the rail, which is what a keyboard-first person expects of a
+    /// list of five destinations.
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        let pressed = ctx.input_mut(|input| {
+            (1..=Tab::ALL.len()).find(|number| input.consume_key(egui::Modifiers::COMMAND, key_for(*number)))
+        });
+        if let Some(index) = pressed
+            && let Some(tab) = Tab::ALL.get(index - 1).copied()
+        {
+            self.tab = tab;
+            if tab == Tab::Library {
+                self.selected = None;
+            }
         }
     }
 
@@ -485,7 +528,7 @@ impl Ui {
         let frame = egui::Frame::new()
             .fill(theme.palette.bg_elevated)
             .stroke(egui::Stroke::new(1.0, theme.palette.border_subtle))
-            .corner_radius(CornerRadius::same(crate::theme::RADIUS_LG))
+            .corner_radius(CornerRadius::same(RADIUS_LG))
             .inner_margin(Margin::same(SPACE_XL as i8));
 
         let count = world.apps.len();
@@ -581,13 +624,16 @@ impl Ui {
 
         let name = card.entry.name.clone();
         let install_dir = format!("{}/{id}", world.install_root);
-        let found = matches!(card.status, vnl_core::AppStatus::Found { .. });
+        // Only a copy the launcher recorded as its own can be deleted. Until installing
+        // lands, that is no app at all — and printing a folder the plan has not settled
+        // would be a promise about a layout that does not exist.
+        let managed = card.install.is_managed();
 
         let mut open = true;
         let frame = egui::Frame::new()
             .fill(theme.palette.bg_elevated)
             .stroke(egui::Stroke::new(1.0, theme.palette.border_subtle))
-            .corner_radius(CornerRadius::same(crate::theme::RADIUS_LG))
+            .corner_radius(CornerRadius::same(RADIUS_LG))
             .inner_margin(Margin::same(SPACE_XL as i8));
 
         egui::Window::new(format!("Remove {name}?"))
@@ -609,24 +655,28 @@ impl Ui {
                 );
 
                 ui.add_space(SPACE_MD);
-                widgets::field(ui, theme, "Files it would delete", &install_dir, true);
-                ui.add_space(SPACE_XS);
-                ui.label(
-                    RichText::new(if found {
-                        format!(
-                            "{name} is on this machine, but the launcher did not install it, \
-                             so nothing outside the folder above is touched — and that folder \
-                             is not where it was found."
+                if managed {
+                    widgets::field(ui, theme, "Files it would delete", &install_dir, true);
+                    ui.add_space(SPACE_XS);
+                    ui.label(
+                        RichText::new(
+                            "Only the copy the launcher installed, in that folder. An app found \
+                             on PATH, in a folder you named, or in a clone is never deleted.",
                         )
-                    } else {
-                        "Only what the launcher put in that folder. An app found on PATH, in a \
-                         folder you named, or in a clone is never deleted — the launcher did \
-                         not put it there."
-                            .to_owned()
-                    })
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_secondary),
-                );
+                        .font(theme.text.small.clone())
+                        .color(theme.palette.text_secondary),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(
+                            "Nothing was installed by the launcher, so no files are deleted — only \
+                             the entry goes. An app found on PATH, in a folder you named, or in a \
+                             clone is never touched.",
+                        )
+                        .font(theme.text.small.clone())
+                        .color(theme.palette.text_secondary),
+                    );
+                }
 
                 ui.add_space(SPACE_LG);
                 ui.columns(2, |columns| {
@@ -660,6 +710,48 @@ impl Ui {
         if !open {
             self.confirm_remove = None;
         }
+    }
+}
+
+/// The key for a rail position: 1..9, then 0 for the tenth.
+fn key_for(number: usize) -> egui::Key {
+    match number {
+        1 => egui::Key::Num1,
+        2 => egui::Key::Num2,
+        3 => egui::Key::Num3,
+        4 => egui::Key::Num4,
+        5 => egui::Key::Num5,
+        6 => egui::Key::Num6,
+        7 => egui::Key::Num7,
+        8 => egui::Key::Num8,
+        9 => egui::Key::Num9,
+        _ => egui::Key::Num0,
+    }
+}
+
+/// What the rail shows beside each destination.
+#[derive(Debug, Clone, Copy, Default)]
+struct Counters {
+    apps: usize,
+    attention: usize,
+}
+
+impl Counters {
+    fn new(world: &World) -> Self {
+        Self {
+            apps: world.apps.len(),
+            attention: world.attention_count(),
+        }
+    }
+
+    /// The number beside a destination — and whether it is urgent.
+    fn count_for(&self, tab: Tab) -> Option<(usize, bool)> {
+        match tab {
+            Tab::Library => Some((self.apps, false)),
+            Tab::Updates => Some((self.attention, true)),
+            Tab::Discover | Tab::Settings | Tab::About => None,
+        }
+        .filter(|(value, _)| *value > 0)
     }
 }
 

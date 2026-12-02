@@ -103,11 +103,27 @@ exercised against a hand-written `World` in a test, with no server and no fixtur
 - `fonts` — Inter and JetBrains Mono, embedded
 - `icons` — drawn with the painter, not shipped as assets
 - `widgets` — the vocabulary: cards, badges, buttons, empty states
-- `views` — five surfaces, each a function of the `World`
-- `app` — the rail, the bar, and the dispatcher
+- `views` — six surfaces, each a function of the `World`
+- `app` — the frame, the rail, the page header and the dispatcher
 
 The interface holds only what is a matter of *what is on screen*: which tab, what has
 been typed, what is selected. Everything else is derived from the `World` each frame.
+
+### The window
+
+The frame is deliberately the same one vn-finance and vn-ranger draw, so the three
+applications read as a suite:
+
+| Band | What it holds | Why there |
+|---|---|---|
+| Top bar | the mark, the product name, one sentence, and the actions that read the world | It spans the whole window, so the rail starts beneath it rather than beside it. |
+| Rail | three groups of destinations, and a foot stating what leaves the machine | Group labels are what make five entries a structure rather than a list; the foot is the one privacy statement a person sees without looking for it. |
+| Page header | the page's title, one line saying what it answers, and the controls that belong to that page | Drawn once by the frame. A page that drew its own heading would eventually grow a second one — which is exactly what the old Library page did. |
+| Content | one page, scrolling vertically under a maximum width | Wide enough for a table, never wider than a comfortable line of prose. |
+
+A destination is a `Tab`: a label, a subtitle, a group, an icon and a count. Adding a
+page is a variant, its four matches, and a branch in `Ui::content` — the frame finds it
+in the rail without being told.
 
 ## The shell
 
@@ -120,8 +136,8 @@ part that opens a window. It owns the `World` and runs the worker:
          └────────────── Request ◀──── Action ◀─────────┘
 ```
 
-The worker exists because reading four repositories is four HTTP requests, and
-seconds of waiting must not happen on the thread drawing the window. It owns the
+The worker exists because reading every tracked repository is one HTTP request each,
+and seconds of waiting must not happen on the thread drawing the window. It owns the
 client, the feed and the cache for the whole session, and reports each app as it
 finishes so cards fill in one at a time.
 
@@ -149,7 +165,7 @@ everything succeeded. An interrupted install therefore leaves the previous versi
 running, an update is a pointer flip, and a rollback is another one. There is no
 "repair" state to reason about because there is no half-installed state. The layout,
 and the step order that makes it hold, is `docs/INSTALL.md` §3 and §4. Removal already
-depends on it: `<data>/apps/<id>/` is the only directory the launcher will ever delete.
+depends on it: `<suite>/apps/<id>/` is the only directory the launcher will ever delete.
 
 **`Found` is not `Managed`.** Detection can only ever produce `InstallState::Found`.
 An app the launcher did not install cannot be updated or removed by it, because the

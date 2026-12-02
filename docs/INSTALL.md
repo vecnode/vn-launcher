@@ -27,7 +27,7 @@ what a repository must publish; this one is what the launcher will do with it.
 
 Removal shipped first, and that is not an accident. It is the only one of the four that
 cannot damage anything: until an install exists there is nothing under
-`<data>/apps/<id>/` for it to delete, and it refuses to reach anywhere else. It also
+`<suite>/apps/<id>/` for it to delete, and it refuses to reach anywhere else. It also
 forced the two decisions the other three depend on — a tombstone in the catalog, and a
 single owned directory per app — to be settled before anything writes into one.
 
@@ -52,19 +52,24 @@ Everything below follows from that sentence.
 ## 3. The layout on disk
 
 ```text
-<data>/                              %LOCALAPPDATA%\vn-launcher\data   (Windows)
-  apps/                              ~/.local/share/vn-launcher        (Linux)
-    vncli/                           ~/Library/Application Support/…   (macOS)
-      current                        ← a text file: the version in use, e.g. "0.1.0"
-      0.1.0/                         one complete, working version
-        vn.exe
-        README.md
-      0.1.1/                         the previous version, kept for rollback
+~/.vecnode/                         %USERPROFILE%\.vecnode            (Windows)
+  apps/                             ~/.vecnode                        (macOS, Linux)
+    vn-finance/
+      current                        ← a text file: the version in use, e.g. "0.1.7"
+      0.1.7/                         one complete, working version
+        vnfin.exe
+        rules/
+      0.1.6/                         the previous version, kept for rollback
       install.json                   ← the record: what was installed, from where, when
-  cache/vn-launcher/cache/
+  cache/
     downloads/
-      vncli-0.1.0-x86_64-pc-windows-msvc.zip.part   ← a download in flight
+      vn-finance-0.1.7-windows-x86_64.zip.part   ← a download in flight
 ```
+
+The application's own data is not in this tree and never will be. `vn-finance` keeps
+its vault in `~/.vn-finance`, `vn-ranger` its own files in `~/.vn-ranger`; the launcher
+installs a program, not a person's records. `docs/PLAN.md` is the decision behind that
+split.
 
 Three decisions in that tree are load-bearing.
 
@@ -86,15 +91,15 @@ launcher finds into one it *knows it created*:
 
 ```json
 {
-  "id": "vncli",
-  "version": "0.1.0",
-  "tag": "v0.1.0",
-  "asset": "vncli-0.1.0-x86_64-pc-windows-msvc.zip",
-  "asset_url": "https://github.com/vecnode/vncli/releases/download/v0.1.0/…",
+  "id": "vn-finance",
+  "version": "0.1.7",
+  "tag": "v0.1.7",
+  "asset": "vn-finance-0.1.7-windows-x86_64.zip",
+  "asset_url": "https://github.com/vecnode/vn-finance/releases/download/v0.1.7/…",
   "sha256": "a4a9447b…",
   "digest_source": "sha256sums",
   "installed_at": 1790000000,
-  "binary": "vn.exe"
+  "binary": "vnfin.exe"
 }
 ```
 
@@ -123,7 +128,7 @@ install live, and the one irreversible step is last.
 | 4 | Download to `downloads/<asset>.part` through a byte cap, with progress and a cancel | Keep the `.part` only if a resume is planned; otherwise delete it. The app is untouched either way. |
 | 5 | Verify: `SHA256SUMS.txt`, then GitHub's `digest`, then record-and-warn (§5) | Delete the `.part`. Never unpack an unverified file that claimed a checksum. |
 | 6 | Unpack into `apps/<id>/<version>.tmp`, rejecting any entry that escapes the root | Delete `.tmp`. The release is refused, and the message says which entry caused it. |
-| 7 | Normalise: exactly one top-level directory, named `<stem>-<version>/`, and the declared `binary` must exist inside it | Delete `.tmp`, and say what was found instead — "three top-level entries", "no directory", "no `vn.exe` inside `vncli-0.1.0/`". |
+| 7 | Normalise: exactly one top-level directory, named `<stem>-<version>/`, and the declared `binary` must exist inside it | Delete `.tmp`, and say what was found instead — "three top-level entries", "no directory", "no `vnfin.exe` inside `vn-finance-0.1.7/`". |
 | 8 | Rename `apps/<id>/<version>.tmp` → `apps/<id>/<version>/` | Delete `.tmp` and retry once; a rename within one directory fails only if something else holds it. |
 | 9 | Write `apps/<id>/install.json` | Delete the version directory just created. An unpacked directory with no record is an orphan, and the launcher will not adopt it later. |
 | 10 | Flip `apps/<id>/current` to the new version, by temp file plus rename | **This is the commit point.** Before it, nothing visible changed; after it, the new version is live. |
@@ -217,14 +222,14 @@ What shipped, and what it is allowed to touch:
 
 | Step | Now | Notes |
 |---|---|---|
-| Write a tombstone in the user's catalog | **done** — `user_catalog::remove` | `removed = ["vncli"]`. Applied after the merge, so it beats both the shipped entry and an override of it. Adding the repository back clears it. |
-| Delete `<data>/apps/<id>/` | **done** — `uninstall::remove_installed` | Refuses an id that is not one plain path component, refuses a path whose parent is not the install root, refuses a link, refuses a file. A missing directory is success. |
+| Write a tombstone in the user's catalog | **done** — `user_catalog::remove` | `removed = ["vn-finance"]`. Applied after the merge, so it beats both the shipped entry and an override of it. Adding the repository back clears it. |
+| Delete `<suite>/apps/<id>/` | **done** — `uninstall::remove_installed` | Refuses an id that is not one plain path component, refuses a path whose parent is not the install root, refuses a link, refuses a file. A missing directory is success. |
 | Delete the shortcut | later — follows §6 | Only a file the launcher created, identified by the record. |
 | Delete the record | later | Falls out of deleting the directory; nothing lives outside it. |
 
 **What removal never does**, and these are the rules the code already holds to:
 
-- deletes anything outside `<data>/apps/<id>/`;
+- deletes anything outside `<suite>/apps/<id>/`;
 - deletes an app that is `Found` rather than `Managed` — it was not the launcher's to
   delete, which is the whole reason `InstallState` separates the two;
 - follows a link, junction or mount point out of the install root;
@@ -295,7 +300,7 @@ Each is independently shippable and independently testable. Nothing here is a da
 | M1 | **Remove** | shipped: catalog tombstone, and the launcher's own install folder deleted under the guards in §8 |
 | M2 | Archive and record policy in `vnl-core` | entry-escape, single-top-level and record round-trip tests pass on all three platforms, with no IO |
 | M3 | Download and verify, with no unpacking | a real release downloads, its hash is checked against `SHA256SUMS.txt`, and a corrupted byte stops it — behind the same cancel and progress the interface will use |
-| M4 | Unpack and install, `current` flipping last | installing a real `vncli` release twice leaves one working version, and interrupting at every step leaves the previous one running |
+| M4 | Unpack and install, `current` flipping last | installing a real `vn-finance` release twice leaves one working version, and interrupting at every step leaves the previous one running |
 | M5 | Update, prune and rollback | two versions on disk, the older still launchable by flipping `current` |
 | M6 | Shortcuts (§6) | one per platform, or a documented decision not to |
 | M7 | Verify-and-adopt, or not | decide whether a directory that looks like an install but has no record is ever adopted. The default is **no**: an orphan is the launcher's problem, not the person's |
@@ -308,11 +313,11 @@ Every one of these is a sentence, not a code, and none of them is a panic:
 |---|---|
 | The release has no build for this machine | Already answered: *"Release v0.1.0 has no build for this system."* |
 | Two files match equally | *"Two attached files match this system equally well (`a.zip`, `b.zip`), so the launcher will not guess. Add a `stems` entry to the catalog to choose."* |
-| The checksum file disagrees | *"The file GitHub sent does not match the checksum `vncli` publishes for it. Nothing was installed."* |
-| The archive has two top-level directories | *"`vncli-0.1.0.zip` unpacks into two folders (`vncli` and `docs`), so the launcher cannot tell which one is the app. Nothing was installed."* |
-| The declared binary is not inside | *"The archive does not contain `vn` inside `vncli-0.1.0/`. It contains `readme.md`."* |
+| The checksum file disagrees | *"The file GitHub sent does not match the checksum `vn-finance` publishes for it. Nothing was installed."* |
+| The archive has two top-level directories | *"`vn-finance-0.1.7.zip` unpacks into two folders (`vn-finance` and `rules`), so the launcher cannot tell which one is the app. Nothing was installed."* |
+| The declared binary is not inside | *"The archive does not contain `vnfin` inside `vn-finance-0.1.7/`. It contains `readme.md`."* |
 | The disk is full | *"There is not enough room: the download needs 84 MB and 12 MB is free."* |
-| Something else is holding the old version | *"`vn.exe` is running, so the update was downloaded and unpacked but not switched on. Close it and try again." |
+| Something else is holding the old version | *"`vnfin.exe` is running, so the update was downloaded and unpacked but not switched on. Close it and try again." |
 
 The last one is worth stating in the plan rather than discovering later: on Windows an
 open executable cannot be replaced, and `current` cannot be flipped out from under it. The
@@ -327,8 +332,8 @@ Recorded rather than assumed; each one changes the work above if it goes the oth
    app flashes a console; a `.lnk` through `IShellLink` is a new dependency and the first
    COM in a crate that has forbidden `unsafe`. Doing nothing is defensible: the launcher
    is the entry point.
-2. **Does the launcher ever adopt an existing install?** If a person installs `vncli` by
-   hand into `apps/vncli/`, may the launcher take it over? The default is no (M7), but the
+2. **Does the launcher ever adopt an existing install?** If a person installs `vn-finance` by
+   hand into `apps/vn-finance/`, may the launcher take it over? The default is no (M7), but the
    question will be asked the first time somebody does it by accident.
 3. **Keeping one previous version, or two?** One is enough for a rollback across a single
    update and halves the disk cost of an app that ships a large archive. Two survives two

@@ -121,19 +121,6 @@ fn action_row(
             actions.push(Action::OpenRepository(card.id().to_owned()));
         }
 
-        if widgets::button(
-            ui,
-            theme,
-            ButtonKind::Ghost,
-            Some(Icon::Folder),
-            "Install folder",
-            true,
-        )
-        .clicked()
-        {
-            actions.push(Action::OpenInstallRoot);
-        }
-
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Separated from the rest on purpose: this is the only action on the page that
             // destroys anything, and it sits where a hand is least likely to arrive by
@@ -250,23 +237,23 @@ fn facts_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, world: &World) {
             }
         }
 
-        fact(
-            ui,
-            theme,
-            "Would install to",
-            &format!("{}/{}", world.install_root, card.entry.id),
-            true,
-        );
-
         if let Some(path) = &card.detection_path {
             fact(ui, theme, "Found at", path, true);
         }
 
         let launch_command = if card.entry.launch.is_empty() {
-            "not a program — installed into DeepSeek Harness".to_owned()
+            "no launch command — this entry installs files only".to_owned()
         } else {
             let os = world.target.map_or(vnl_core::Os::Linux, |target| target.os);
-            card.entry.launch.for_os(os).join(" ")
+            let install = format!("{}/{}", world.install_root, card.entry.id);
+            let binary = card.entry.install.binary_or(card.id());
+            card.entry
+                .launch
+                .for_os(os)
+                .iter()
+                .map(|argument| argument.replace("{install}", &install).replace("{bin}", &binary))
+                .collect::<Vec<_>>()
+                .join(" ")
         };
         fact(ui, theme, "How it starts", &launch_command, true);
     });
@@ -387,12 +374,12 @@ fn pending_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut 
                 theme,
                 ButtonKind::Secondary,
                 Some(Icon::External),
-                "Read the install plan",
+                "Read the plan",
                 true,
             )
             .clicked()
             {
-                actions.push(Action::OpenUrl(crate::INSTALL_PLAN_URL.to_owned()));
+                actions.push(Action::OpenUrl(crate::PLAN_URL.to_owned()));
             }
             if widgets::button(
                 ui,

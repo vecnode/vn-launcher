@@ -644,14 +644,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_shipped_catalog_loads_and_holds_vncli() {
+    fn the_shipped_catalog_holds_the_two_vecnode_applications() {
         let catalog = Catalog::builtin().unwrap();
-        // One app ships on purpose: it is the only vecnode repository whose releases
-        // the launcher would install, and a catalog full of entries that cannot be
-        // installed teaches the wrong thing about what the launcher is for.
+        // Two apps ship, in the order the suite puts them: the two vecnode
+        // applications whose releases follow the agreement in docs/RELEASES.md.
         let ids: Vec<&str> = catalog.ids().collect();
-        assert_eq!(ids, ["vncli"]);
-        assert_eq!(catalog.len(), 1);
+        assert_eq!(ids, ["vn-finance", "vn-ranger"]);
+        assert_eq!(catalog.len(), 2);
     }
 
     #[test]
@@ -769,9 +768,9 @@ mod tests {
         let overlay = Catalog::from_toml(
             r##"
             [[app]]
-            id = "vncli"
-            name = "vncli (mine)"
-            repo = "someone/fork-of-vncli"
+            id = "vn-finance"
+            name = "vn-finance (mine)"
+            repo = "someone/fork-of-vn-finance"
             color = "#ff0000"
             "##,
             "overlay",
@@ -779,10 +778,10 @@ mod tests {
         .unwrap();
         catalog.merge(overlay).unwrap();
 
-        assert_eq!(catalog.len(), 1, "an override must not add a second app");
-        let entry = catalog.get("vncli").unwrap();
-        assert_eq!(entry.name, "vncli (mine)");
-        assert_eq!(entry.repo.slug(), "someone/fork-of-vncli");
+        assert_eq!(catalog.len(), 2, "an override must not add a second app");
+        let entry = catalog.get("vn-finance").unwrap();
+        assert_eq!(entry.name, "vn-finance (mine)");
+        assert_eq!(entry.repo.slug(), "someone/fork-of-vn-finance");
         assert_eq!(entry.color, Color::new(0xff, 0x00, 0x00));
     }
 
@@ -794,21 +793,21 @@ mod tests {
         let mut catalog = Catalog::builtin().unwrap();
         let overlay = Catalog::from_toml(
             r#"
-            removed = ["vncli"]
+            removed = ["vn-finance"]
             "#,
             "overlay",
         )
         .unwrap();
         catalog.merge(overlay).unwrap();
-        assert_eq!(catalog.apply_removals(&["vncli".to_owned()]), 1);
-        assert!(catalog.is_empty());
+        assert_eq!(catalog.apply_removals(&["vn-finance".to_owned()]), 1);
+        assert_eq!(catalog.ids().collect::<Vec<_>>(), ["vn-ranger"]);
     }
 
     #[test]
     fn removing_an_id_that_is_not_there_removes_nothing() {
         let mut catalog = Catalog::builtin().unwrap();
         assert_eq!(catalog.apply_removals(&["not-an-app".to_owned()]), 0);
-        assert_eq!(catalog.len(), 1);
+        assert_eq!(catalog.len(), 2);
     }
 
     #[test]
@@ -826,7 +825,7 @@ mod tests {
         )
         .unwrap();
         catalog.merge(overlay).unwrap();
-        assert_eq!(catalog.len(), 2);
+        assert_eq!(catalog.len(), 3);
         assert_eq!(catalog.get("vecnode-site").unwrap().kind, AppKind::Link);
     }
 

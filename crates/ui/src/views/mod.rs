@@ -1,11 +1,16 @@
-//! The five surfaces.
+//! The surfaces.
 //!
 //! Each is a plain function of the [`World`] and the interface's own state: it
 //! draws, and it appends [`Action`]s. None of them performs IO.
 //!
+//! The page's heading — its title, its one-line explanation and any control that
+//! belongs to the page — is drawn by the frame in [`crate::app`], once, so no page can
+//! grow a second title of its own.
+//!
 //! [`World`]: crate::model::World
 //! [`Action`]: crate::model::Action
 
+pub mod about;
 pub mod detail;
 pub mod discover;
 pub mod library;
@@ -14,7 +19,7 @@ pub mod updates;
 
 use crate::icons::Icon;
 use crate::model::{Action, AppCard, World, deferred_reason};
-use crate::theme::{SPACE_XL, SPACE_XS, Theme};
+use crate::theme::Theme;
 use crate::widgets::{self, ButtonKind};
 
 /// What a card's one button should say and do.
@@ -153,24 +158,6 @@ pub fn filtered<'a>(world: &'a World, query: &str) -> Vec<&'a AppCard> {
                 || card.entry.repo.slug().contains(&query)
         })
         .collect()
-}
-
-/// A page header: a title and an explanation.
-pub fn page_header(ui: &mut egui::Ui, theme: &Theme, title: &str, detail: &str) {
-    ui.label(
-        egui::RichText::new(title)
-            .font(theme.text.display.clone())
-            .color(theme.palette.text_primary),
-    );
-    if !detail.is_empty() {
-        ui.add_space(SPACE_XS);
-        ui.label(
-            egui::RichText::new(detail)
-                .font(theme.text.body.clone())
-                .color(theme.palette.text_secondary),
-        );
-    }
-    ui.add_space(SPACE_XL);
 }
 
 /// Record the action a card's button implies.

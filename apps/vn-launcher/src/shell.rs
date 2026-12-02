@@ -281,7 +281,11 @@ impl Shell {
             self.notice(Notice {
                 tone: Tone::Warning,
                 title: format!("{} has no launch command", card.entry.name),
-                detail: Some("It installs into DeepSeek Harness rather than running on its own.".to_owned()),
+                detail: Some(
+                    "This entry installs files rather than running on its own, so there is \
+                     nothing for the launcher to start."
+                        .to_owned(),
+                ),
             });
             return;
         }

@@ -12,27 +12,17 @@ use egui::{CornerRadius, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 
 use crate::app::Ui as State;
 use crate::icons::Icon;
-use crate::model::{Action, LauncherUpdate, Tone, World};
+use crate::model::{Action, World};
 use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, Theme, ThemeChoice};
-use crate::views;
 use crate::widgets::{self, ButtonKind};
 
 /// Draw the settings surface.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
-    views::page_header(
-        ui,
-        theme,
-        "Settings",
-        "Everything the launcher keeps about itself. Your apps are not touched from here.",
-    );
-
     appearance(ui, theme, state, actions);
     ui.add_space(SPACE_XL);
     releases(ui, theme, world, state, actions);
     ui.add_space(SPACE_XL);
     storage(ui, theme, world, actions);
-    ui.add_space(SPACE_XL);
-    about(ui, theme, world, actions);
 }
 
 /// Theme choice.
@@ -66,9 +56,9 @@ fn releases(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
             theme,
             "Releases",
             Some(
-                "Nothing is read on a schedule. A repository is asked when you press \
-                 Check for updates, and the answer is kept so that asking twice in a row \
-                 does not spend a second request.",
+                "Apart from the check when the window opens, nothing is read on a schedule. A \
+                 repository is asked when you press Check for updates, and the answer is kept \
+                 so that asking twice in a row does not spend a second request.",
             ),
         );
 
@@ -124,19 +114,16 @@ fn releases(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
     });
 }
 
-/// Where things live.
+/// Where things live, and where they deliberately do not.
 fn storage(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
     widgets::card(ui, theme, |ui| {
-        widgets::section(ui, theme, "Storage", None);
-
-        widgets::field(
+        widgets::section(
             ui,
             theme,
-            "Apps would be installed to",
-            &format!("{}/<app>", world.install_root),
-            true,
+            "Storage",
+            Some("Where the launcher keeps what it knows — and the one folder it will never touch."),
         );
-        ui.add_space(SPACE_MD);
+
         widgets::field(ui, theme, "Your catalog entries", &world.user_catalog, true);
         ui.add_space(SPACE_SM);
         ui.label(
@@ -150,148 +137,35 @@ fn storage(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Ac
         );
 
         ui.add_space(SPACE_LG);
-        if widgets::button(
-            ui,
-            theme,
-            ButtonKind::Secondary,
-            Some(Icon::Folder),
-            "Open the install folder",
-            true,
-        )
-        .clicked()
-        {
-            actions.push(Action::OpenInstallRoot);
-        }
-    });
-}
-
-/// The launcher's own version, and the one button that asks about a newer one.
-fn about(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
-    widgets::card(ui, theme, |ui| {
-        widgets::section(ui, theme, "vn-launcher", None);
-
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                widgets::overline(ui, theme, "Version");
-                ui.add_space(2.0);
-                ui.label(
-                    RichText::new(vnl_core::VERSION)
-                        .font(theme.text.mono.clone())
-                        .color(theme.palette.text_primary),
-                );
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let checking = world.update.is_checking();
-                let response = widgets::button(
-                    ui,
-                    theme,
-                    ButtonKind::Primary,
-                    Some(Icon::Download),
-                    "Update",
-                    !checking && !world.offline,
-                );
-                if response.clicked() {
-                    actions.push(Action::CheckLauncherUpdate);
-                }
-                if world.offline {
-                    response.on_hover_text("Offline mode is on, so GitHub will not be asked");
-                } else if checking {
-                    response.on_hover_text("Already asking GitHub");
-                } else {
-                    response.on_hover_text("Ask whether a newer release of vn-launcher exists");
-                }
-            });
-        });
-
-        ui.add_space(SPACE_MD);
-        let (icon, tone, message) = describe_update(&world.update);
-        widgets::icon_label(ui, theme, icon, &message, tone);
-
-        if let LauncherUpdate::Available { url, .. } = &world.update
-            && widgets::button(
-                ui,
-                theme,
-                ButtonKind::Secondary,
-                Some(Icon::External),
-                "Open the release page",
-                true,
-            )
-            .clicked()
-        {
-            actions.push(Action::OpenUrl(url.clone()));
-        }
-
-        ui.add_space(SPACE_LG);
         widgets::separator(ui, theme);
-
-        widgets::field(
-            ui,
-            theme,
-            "This machine",
-            &world
-                .target
-                .map_or_else(|| "unknown".to_owned(), |target| target.label()),
-            false,
-        );
-        ui.add_space(SPACE_MD);
-        widgets::field(ui, theme, "Licence", "MIT", false);
-        ui.add_space(SPACE_MD);
-        widgets::field(
-            ui,
-            theme,
-            "Repositories tracked",
-            &world.apps.len().to_string(),
-            false,
-        );
-
-        // Only what the launcher can be held to. An earlier version of this card also
-        // promised what it would "never ask you for", which is a claim about a future
-        // nobody has written yet rather than a fact about this build.
         ui.add_space(SPACE_LG);
-        widgets::overline(ui, theme, "What is not switched on yet");
+
+        widgets::overline(ui, theme, "Installing");
         ui.add_space(SPACE_SM);
         ui.label(
             RichText::new(
-                "Downloading, installing and updating apps. The three arrive together once \
-                 every repository publishes releases the same way — docs/INSTALL.md is the \
-                 plan, docs/RELEASES.md is the agreement it waits on. Removing an app works \
-                 today: it takes the repository out of the launcher and deletes what the \
-                 launcher itself installed, and nothing else.",
+                "Not switched on in this build. The plan puts programs in one per-user suite \
+                 folder — a versioned directory per release and a `current` pointer — while each \
+                 application keeps its own data where it already does: .vn-finance, .vn-ranger, \
+                 and so on. The launcher will never delete an application's data folder.",
             )
             .font(theme.text.small.clone())
             .color(theme.palette.text_secondary),
         );
+        ui.add_space(SPACE_MD);
+        if widgets::button(
+            ui,
+            theme,
+            ButtonKind::Secondary,
+            Some(Icon::External),
+            "Read the plan",
+            true,
+        )
+        .clicked()
+        {
+            actions.push(Action::OpenUrl(crate::PLAN_URL.to_owned()));
+        }
     });
-}
-
-/// How the launcher's own update check should read.
-fn describe_update(update: &LauncherUpdate) -> (Icon, Tone, String) {
-    match update {
-        LauncherUpdate::Unknown => (
-            Icon::Info,
-            Tone::Neutral,
-            "Press Update to ask whether a newer release exists.".to_owned(),
-        ),
-        LauncherUpdate::Checking => (Icon::Refresh, Tone::Info, "Asking GitHub…".to_owned()),
-        LauncherUpdate::UpToDate => (
-            Icon::Check,
-            Tone::Success,
-            format!("{} is the newest release.", vnl_core::VERSION),
-        ),
-        LauncherUpdate::Available { version, .. } => (
-            Icon::Download,
-            Tone::Accent,
-            format!("vn-launcher {version} has been released."),
-        ),
-        LauncherUpdate::NoReleases => (
-            Icon::Info,
-            Tone::Neutral,
-            "This repository publishes no releases yet, so there is nothing to compare \
-             against."
-                .to_owned(),
-        ),
-        LauncherUpdate::Failed(reason) => (Icon::Alert, Tone::Danger, format!("Could not check: {reason}")),
-    }
 }
 
 /// One option in a segmented control.

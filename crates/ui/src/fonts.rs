@@ -115,16 +115,21 @@ fn prepend(fonts: &mut FontDefinitions, family: FontFamily, name: &str) {
 }
 
 /// The type scale the interface uses, resolved against the registered faces.
+///
+/// The sizes are the suite's, not a private scale: a page title is the same weight and
+/// size in vn-launcher as in vn-finance and vn-ranger, so the three windows read as one
+/// family. Nothing is below 10.5, which is the floor the sibling applications hold
+/// themselves to for text a person has to read.
 #[must_use]
 pub fn scale() -> Text {
     Text {
-        display: Face::SemiBold.at(25.0),
-        title: Face::SemiBold.at(19.0),
-        heading: Face::SemiBold.at(15.5),
-        body: Face::Regular.at(14.0),
-        label: Face::Medium.at(13.5),
-        small: Face::Regular.at(12.5),
-        micro: Face::Medium.at(11.5),
-        mono: FontId::new(12.5, FontFamily::Monospace),
+        display: Face::SemiBold.at(23.0),
+        title: Face::SemiBold.at(18.0),
+        heading: Face::SemiBold.at(15.0),
+        body: Face::Regular.at(13.5),
+        label: Face::Medium.at(12.5),
+        small: Face::Regular.at(12.0),
+        micro: Face::Medium.at(10.5),
+        mono: FontId::new(12.0, FontFamily::Monospace),
     }
 }

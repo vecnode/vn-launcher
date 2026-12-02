@@ -30,9 +30,24 @@ pub const RADIUS_MD: u8 = 10;
 pub const RADIUS_LG: u8 = 14;
 
 /// Width of the navigation rail.
-pub const SIDEBAR_WIDTH: f32 = 232.0;
-/// Height of the title bar.
-pub const TOPBAR_HEIGHT: f32 = 56.0;
+///
+/// The same width vn-finance and vn-ranger use. The rail carries three group labels
+/// and five destinations, so it has to fit "Add repository" and a count beside it
+/// without the label truncating.
+pub const SIDEBAR_WIDTH: f32 = 264.0;
+/// Height of the top bar, which spans the whole window above the rail.
+pub const TOPBAR_HEIGHT: f32 = 64.0;
+/// Height of one row in the rail, page or button.
+pub const RAIL_ROW: f32 = 34.0;
+/// The height of the rail's foot: the privacy line and the version.
+pub const RAIL_FOOT: f32 = 62.0;
+/// The page gutter inside the content panel.
+pub const CONTENT_MARGIN: f32 = 24.0;
+/// The widest the page content is allowed to get.
+///
+/// A maximum, applied as one: on anything narrower the window wins. Without it a
+/// maximised window stretches a card so wide that the eye loses the row it was on.
+pub const CONTENT_MAX_WIDTH: f32 = 1400.0;
 /// Narrowest a library card may become before the grid drops a column.
 pub const CARD_MIN_WIDTH: f32 = 300.0;
 /// Height of a library card.
@@ -257,8 +272,15 @@ impl Theme {
     ///
     /// egui keeps a style per theme variant, so both are written: the launcher decides
     /// every colour itself and does not want egui's light or dark defaults leaking
-    /// through in either case.
+    /// through in either case. The preference is pinned as well as the visuals, so the
+    /// desktop's own light/dark switch cannot repaint a window that was asked to stay
+    /// white — the same rule vn-finance and vn-ranger follow.
     pub fn apply(&self, ctx: &egui::Context) {
+        ctx.set_theme(if self.dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
         let palette = self.palette;
         let text = self.text.clone();
         let dark = self.dark;
@@ -282,6 +304,50 @@ impl Theme {
             style.spacing.scroll.floating = true;
         });
     }
+}
+
+/// Whether the context is drawing the dark palette.
+#[must_use]
+pub fn is_dark(ctx: &egui::Context) -> bool {
+    matches!(ctx.theme(), egui::Theme::Dark)
+}
+
+/// Tell the native title bar the palette once the window is up, if it still has to
+/// hear it.
+///
+/// egui sends `ViewportCommand::SetTheme` with the first frame, and on Windows that
+/// message arrives while the window is still coming up: it reaches the *title* and not
+/// the *caption*. A dark window on a light desktop therefore opens with black text on a
+/// white caption — a title bar from a different application. The same command, sent
+/// once the window is up and focused, repaints the caption, and Windows keeps it in
+/// step from there.
+///
+/// So: not on the first frame, which is the frame that is already too early, and not
+/// while the window is inactive, because the caption that goes wrong is the active one.
+/// The record that the window has heard it lives in the context, so this is one message
+/// per window rather than one per frame.
+///
+/// It runs on every platform rather than inside a `cfg!(windows)`: `SetTheme` with the
+/// palette already in force changes nothing where the title bar is not a Windows one,
+/// and a target gate would leave a test unable to see the command.
+pub fn refresh_window_theme(ctx: &egui::Context) {
+    let told = egui::Id::new("vn-launcher/title-bar-theme");
+    if ctx.data(|data| data.get_temp::<bool>(told).unwrap_or(false)) {
+        return;
+    }
+    if ctx.cumulative_frame_nr() == 0 {
+        ctx.request_repaint();
+        return;
+    }
+    if !ctx.input(|input| input.focused) {
+        return;
+    }
+    ctx.data_mut(|data| data.insert_temp(told, true));
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if is_dark(ctx) {
+        egui::SystemTheme::Dark
+    } else {
+        egui::SystemTheme::Light
+    }));
 }
 
 /// Map the palette onto egui's own widget styling.

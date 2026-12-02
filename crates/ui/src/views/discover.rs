@@ -10,19 +10,10 @@ use crate::app::Ui as State;
 use crate::icons::Icon;
 use crate::model::{Action, World};
 use crate::theme::{SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
-use crate::views;
 use crate::widgets::{self, ButtonKind};
 
 /// Draw the add-repository surface.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
-    views::page_header(
-        ui,
-        theme,
-        "Add a repository",
-        "Point the launcher at any public GitHub repository. No account, token or sign-in is \
-         involved — the same public API a browser uses is all that is read.",
-    );
-
     input_row(ui, theme, state, actions);
     ui.add_space(SPACE_XL);
 

@@ -261,6 +261,11 @@ impl LibraryView {
 }
 
 /// A destination in the navigation rail.
+///
+/// The order is the rail's, and the groups are the rail's headings: Library holds what
+/// the launcher tracks, Repositories is where one is added, and Application is the two
+/// pages about the window itself. `the_rail_groups_cover_every_page` checks that every
+/// destination belongs to one of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     /// The apps.
@@ -269,13 +274,21 @@ pub enum Tab {
     Updates,
     /// Add a repository.
     Discover,
-    /// Preferences and about.
+    /// Preferences.
     Settings,
+    /// What this application is, and what it does not do.
+    About,
 }
 
 impl Tab {
     /// Every destination, in rail order.
-    pub const ALL: [Self; 4] = [Self::Library, Self::Updates, Self::Discover, Self::Settings];
+    pub const ALL: [Self; 5] = [
+        Self::Library,
+        Self::Updates,
+        Self::Discover,
+        Self::Settings,
+        Self::About,
+    ];
 
     /// How it is written.
     #[must_use]
@@ -285,6 +298,32 @@ impl Tab {
             Self::Updates => "Updates",
             Self::Discover => "Add repository",
             Self::Settings => "Settings",
+            Self::About => "About",
+        }
+    }
+
+    /// The sentence under the page's heading, saying what it is for.
+    ///
+    /// The same shape as the sibling applications: a page title, then one line that
+    /// explains what the page answers without repeating the title.
+    #[must_use]
+    pub fn subtitle(self) -> &'static str {
+        match self {
+            Self::Library => "Every repository the launcher tracks, and what each one publishes.",
+            Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Discover => "Point the launcher at a public GitHub repository.",
+            Self::Settings => "How the launcher behaves, and where it keeps things.",
+            Self::About => "What this application is, and what it does not do.",
+        }
+    }
+
+    /// Which group of the rail it belongs to.
+    #[must_use]
+    pub fn group(self) -> &'static str {
+        match self {
+            Self::Library | Self::Updates => "Library",
+            Self::Discover => "Repositories",
+            Self::Settings | Self::About => "Application",
         }
     }
 
@@ -296,6 +335,7 @@ impl Tab {
             Self::Updates => Icon::Refresh,
             Self::Discover => Icon::Plus,
             Self::Settings => Icon::Sliders,
+            Self::About => Icon::Info,
         }
     }
 }
@@ -379,7 +419,8 @@ pub fn deferred_reason(action: &str) -> &'static str {
     match action {
         "install" | "update" => {
             "Installing and updating arrive together, once every repository publishes \
-             releases the same way. See docs/INSTALL.md for the plan."
+             releases the same way. docs/PLAN.md is the release and folder plan; \
+             docs/INSTALL.md is the step-by-step work."
         }
         _ => "This is not available yet.",
     }

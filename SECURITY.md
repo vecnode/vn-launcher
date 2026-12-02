@@ -197,7 +197,7 @@ and must be met — and audited — before any of them ship.
 
 **Removing has shipped**, and owes less than the others because it has nothing to unpack
 or verify: it writes a tombstone in the user's catalog, then deletes
-`<data>/apps/<id>/` if it exists, under the guards above. It cannot delete an app the
+`<suite>/apps/<id>/` if it exists, under the guards above. It cannot delete an app the
 launcher did not install, because until installing exists it has installed nothing, and
 because the checks above do not depend on that being true.
 
