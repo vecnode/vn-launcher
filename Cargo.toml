@@ -5,7 +5,7 @@ members = ["crates/*", "apps/*", "xtask"]
 [workspace.package]
 version = "0.1.2"
 edition = "2024"
-license = "MIT"
+license = "AGPL-3.0-only"
 # egui 0.36 requires 1.95; this is the real floor, not a guess.
 rust-version = "1.95"
 repository = "https://github.com/vecnode/vn-launcher"

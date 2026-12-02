@@ -11,15 +11,16 @@
 //! same actions and the same buttons, so nothing is possible in one and not the other.
 
 use egui::{CornerRadius, RichText, Sense, Stroke, StrokeKind, vec2};
+use vnl_core::status::AppStatus;
 
 use crate::icons::Icon;
-use crate::model::{Action, AppCard, LibraryView, Tab, World, describe, explain};
+use crate::model::{Action, AppCard, LibraryView, Tab, World, deferred_reason, describe};
 use crate::theme::{
     ACTION_ROW_HEIGHT, CARD_HEIGHT, CARD_MIN_WIDTH, RADIUS_LG, RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM,
     SPACE_XS, Theme,
 };
 use crate::views::{self};
-use crate::widgets::{self};
+use crate::widgets::{self, ButtonKind};
 
 /// The height of one row in the list view.
 ///
@@ -31,6 +32,20 @@ const ROW_HEIGHT: f32 = 72.0;
 /// The width the leading action of a row is given, before a narrow window shrinks it.
 const ACTION_COLUMN_WIDTH: f32 = 200.0;
 
+/// The header band of a card: the tile, the name and the About line.
+///
+/// Fixed, so the status row starts on the same line in every card. A card whose badge
+/// moved because its neighbour's description was two lines longer made a grid of cards
+/// read as a pile of cards.
+const CARD_HEADER: f32 = 66.0;
+
+/// How many lines of the repository's About line a card will show.
+///
+/// The text is not invented, and it is not truncated into a sentence the project never
+/// wrote: it either fits this many lines or it is not drawn at all. The detail page
+/// always has the whole line.
+const CARD_ABOUT_ROWS: usize = 3;
+
 /// Draw the library.
 pub fn show(
     ui: &mut egui::Ui,
@@ -38,6 +53,7 @@ pub fn show(
     world: &World,
     query: &str,
     view: LibraryView,
+    confirm_remove: &mut Option<String>,
     actions: &mut Vec<Action>,
 ) {
     if world.apps.is_empty() {
@@ -74,13 +90,19 @@ pub fn show(
     }
 
     match view {
-        LibraryView::Grid => grid(ui, theme, &cards, actions),
+        LibraryView::Grid => grid(ui, theme, &cards, confirm_remove, actions),
         LibraryView::List => list(ui, theme, &cards, actions),
     }
 }
 
 /// The cards, in as many columns as the window allows.
-fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<Action>) {
+fn grid(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    cards: &[&AppCard],
+    confirm_remove: &mut Option<String>,
+    actions: &mut Vec<Action>,
+) {
     // Cards are placed by hand rather than with a grid, so that the gaps are the ones the
     // arithmetic above assumed. `horizontal` adds the style's own item spacing between
     // children *on top of* any explicit space, and those extra eight points per gap are
@@ -104,7 +126,7 @@ fn grid(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<
                 if index > 0 {
                     ui.add_space(gap);
                 }
-                card_widget(ui, theme, card, width, actions);
+                card_widget(ui, theme, card, width, confirm_remove, actions);
             }
         });
         // No trailing gap after the last row: it would be space the scroll area counts
@@ -127,7 +149,14 @@ fn list(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<
 }
 
 /// One card in the grid.
-fn card_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, actions: &mut Vec<Action>) {
+fn card_widget(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    card: &AppCard,
+    width: f32,
+    confirm_remove: &mut Option<String>,
+    actions: &mut Vec<Action>,
+) {
     // The background is allocated first, so the buttons placed inside it are
     // registered later and therefore win the click.
     let (rect, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), Sense::click());
@@ -149,7 +178,7 @@ fn card_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, act
             .max_rect(content_rect)
             .layout(egui::Layout::top_down(egui::Align::LEFT)),
     );
-    card_contents(&mut child, theme, card, content_rect.width(), actions);
+    card_contents(&mut child, theme, card, content_rect, confirm_remove, actions);
 
     if response.hovered() {
         ui.painter().rect_stroke(
@@ -252,90 +281,157 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Ve
 }
 
 /// Everything drawn inside a card.
-fn card_contents(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, actions: &mut Vec<Action>) {
-    ui.set_width(width);
-    ui.set_min_height(CARD_HEIGHT - SPACE_LG * 2.0);
-
+///
+/// The three bands are positioned from the card's own rectangle rather than from the
+/// cursor: a header, a status row and an action row, at the same y on every card. Text
+/// cannot push them, because no band is allowed to grow the one below it.
+fn card_contents(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    card: &AppCard,
+    content: egui::Rect,
+    confirm_remove: &mut Option<String>,
+    actions: &mut Vec<Action>,
+) {
+    let width = content.width();
     let colour = egui::Color32::from_rgb(card.entry.color.r, card.entry.color.g, card.entry.color.b);
+    let about_width = (width - 40.0 - SPACE_MD).max(1.0);
 
-    ui.horizontal(|ui| {
-        widgets::brand_tile(ui, 40.0, colour, &card.entry.monogram());
-        ui.add_space(SPACE_MD);
-        ui.vertical(|ui| {
-            ui.set_width(width - 40.0 - SPACE_MD);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(&card.entry.name)
-                        .font(theme.text.heading.clone())
-                        .color(theme.palette.text_primary),
-                )
-                .wrap_mode(egui::TextWrapMode::Truncate),
-            );
-            ui.add_space(2.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(&card.entry.tagline)
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
-                )
-                // The taglines are the repositories' own About lines, and an About line
-                // is longer than a one-line card. Wrapping it costs one row of text and
-                // shows what the project actually says; truncating it would bring back
-                // the invented short version this catalog exists to avoid.
-                .wrap_mode(egui::TextWrapMode::Wrap),
-            );
-        });
-    });
-
-    ui.add_space(SPACE_MD);
-
-    let (label, tone) = describe(&card.status);
-    ui.horizontal(|ui| {
-        widgets::badge(ui, theme, label, tone);
-        if let Some(version) = card.shown_version() {
-            ui.add_space(SPACE_SM);
-            ui.label(
-                RichText::new(version)
-                    .font(theme.text.mono.clone())
-                    .color(theme.palette.text_tertiary),
-            );
-        }
-    });
-
-    // A status whose explanation adds nothing — `Available`, whose version is already
-    // on the badge row — leaves no empty paragraph behind.
-    let explanation = explain(card);
-    if !explanation.is_empty() {
-        ui.add_space(SPACE_SM);
+    // Band 1: the mark, the name and the repository's About line, in a fixed height.
+    let header_rect = egui::Rect::from_min_size(content.min, vec2(width, CARD_HEADER));
+    let mut header = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(header_rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Min)),
+    );
+    widgets::brand_tile(&mut header, 40.0, colour, &card.entry.monogram());
+    header.add_space(SPACE_MD);
+    header.vertical(|ui| {
+        ui.set_width(about_width);
+        ui.spacing_mut().item_spacing.y = 2.0;
         ui.add(
             egui::Label::new(
-                RichText::new(explanation)
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_tertiary),
+                RichText::new(&card.entry.name)
+                    .font(theme.text.heading.clone())
+                    .color(theme.palette.text_primary),
             )
             .wrap_mode(egui::TextWrapMode::Truncate),
         );
+
+        let about = card.entry.tagline.trim();
+        if !about.is_empty() {
+            let galley = ui.painter().layout(
+                about.to_owned(),
+                theme.text.small.clone(),
+                theme.palette.text_secondary,
+                about_width,
+            );
+            // An About that needs more than the band allows is not shown at all: it is
+            // the project's own sentence, so it is not shortened into one it never
+            // wrote. The detail page always has the whole line.
+            if galley.rows.len() <= CARD_ABOUT_ROWS {
+                ui.add_space(2.0);
+                let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
+                ui.painter()
+                    .galley(rect.min, galley, theme.palette.text_secondary);
+            }
+        }
+    });
+
+    // Band 2: the verdict, on the same line in every card.
+    let status_rect = egui::Rect::from_min_size(
+        egui::pos2(content.left(), header_rect.bottom() + SPACE_SM),
+        vec2(width, 20.0),
+    );
+    let mut status = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(status_rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    let (label, tone) = describe(&card.status);
+    widgets::badge(&mut status, theme, label, tone);
+    if let Some(version) = card.shown_version() {
+        status.add_space(SPACE_SM);
+        status.label(
+            RichText::new(version)
+                .font(theme.text.mono.clone())
+                .color(theme.palette.text_tertiary),
+        );
     }
 
-    // Pin the action row to the bottom of the card, keeping a margin under it. This takes
-    // up the slack explicitly rather than asking egui for a bottom-up layout: the slack is
-    // known exactly, and a card is a fixed-size box, so there is nothing to negotiate.
-    //
-    // The margin is the point of it. Reserving only the row's own height put its lower
-    // edge one padding step above the border, which is the same distance as the sides —
-    // but a button has a border of its own and reads as closer than it measures, so the
-    // row gets `SPACE_MD` of clearance as well.
-    let slack = ui.available_height() - ACTION_ROW_HEIGHT - SPACE_MD;
-    if slack > 0.0 {
-        ui.add_space(slack);
-    }
+    // The gap between the status and the actions is one normal gap, not the rest of a
+    // half-empty card: the card is sized for exactly these bands, so the buttons sit
+    // under the badge and every card keeps the same shape.
+    let action_rect = egui::Rect::from_min_size(
+        egui::pos2(content.left(), status_rect.bottom() + SPACE_LG),
+        vec2(width, ACTION_ROW_HEIGHT),
+    );
+    let mut action = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(action_rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    card_actions(&mut action, theme, card, confirm_remove, actions);
+}
 
-    ui.horizontal(|ui| {
+/// The buttons at the foot of a card.
+///
+/// One installed shape, one uninstalled shape. An installed application is a thing a
+/// person opens, updates or takes out; an application that is not installed is a thing
+/// a person installs. The three buttons exist now so the card does not change shape
+/// when installation arrives; `Update` says on hover why it is not ready yet.
+fn card_actions(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    card: &AppCard,
+    confirm_remove: &mut Option<String>,
+    actions: &mut Vec<Action>,
+) {
+    let installed = card.install.is_managed() || matches!(card.status, AppStatus::Found { .. });
+
+    if !installed {
         views::primary_button(ui, theme, card, actions);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if widgets::icon_button(ui, theme, Icon::ChevronRight, "Details", true).clicked() {
                 actions.push(Action::Select(card.id().to_owned()));
             }
         });
+        return;
+    }
+
+    let can_open = views::can_launch(card);
+    let open = widgets::button(ui, theme, ButtonKind::Primary, Some(Icon::Play), "Open", can_open);
+    if open.clicked() {
+        actions.push(Action::Launch(card.id().to_owned()));
+    }
+    if !can_open {
+        open.on_hover_text("This entry declares no way to start it.");
+    }
+
+    let update = widgets::button(
+        ui,
+        theme,
+        ButtonKind::Secondary,
+        Some(Icon::Download),
+        "Update",
+        false,
+    );
+    update.on_hover_text(if card.install.is_managed() {
+        deferred_reason("update")
+    } else {
+        "The launcher did not install this copy, so it will not update it."
     });
+
+    if widgets::button(
+        ui,
+        theme,
+        ButtonKind::Danger,
+        Some(Icon::Trash),
+        "Uninstall",
+        true,
+    )
+    .clicked()
+    {
+        *confirm_remove = Some(card.id().to_owned());
+    }
 }

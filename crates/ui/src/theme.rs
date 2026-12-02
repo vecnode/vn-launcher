@@ -52,11 +52,10 @@ pub const CONTENT_MAX_WIDTH: f32 = 1400.0;
 pub const CARD_MIN_WIDTH: f32 = 300.0;
 /// Height of a library card.
 ///
-/// Sized so that a name, the repository's own About line — which wraps to up to three
-/// lines at a card's width — the status row and the action row all fit. It was 224 while
-/// a sentence underneath repeated the version; with that sentence gone, 200 is enough
-/// again and the action row does not float away from the content above it.
-pub const CARD_HEIGHT: f32 = 200.0;
+/// A compact card: the header band, the status row, one normal gap and the action row.
+/// It is fixed rather than content-sized so the badge and the buttons land on the same
+/// line in every card; there is no empty middle to push them apart.
+pub const CARD_HEIGHT: f32 = 176.0;
 /// Height reserved for a card's or row's action buttons.
 pub const ACTION_ROW_HEIGHT: f32 = 32.0;
 

@@ -204,6 +204,56 @@ fn the_detail_page_paints_the_app_it_opened() {
 }
 
 #[test]
+fn the_cards_put_the_status_and_the_action_on_the_same_line() {
+    // Two cards with About lines of different lengths still share one grid: the badge
+    // row and the action row are at the same y in both. This is a layout rule, so it is
+    // tested as one rather than left to a screenshot.
+    let world = world();
+    let (mut app, ctx) = window(ThemeChoice::Dark);
+    let (_, text) = draw(&mut app, &ctx, &world, WINDOW_START[0], WINDOW_START[1]);
+
+    let row_of = |label: &str| -> Vec<f32> {
+        text.iter()
+            .filter(|(painted, _)| painted == label)
+            .map(|(_, rect)| rect.center().y)
+            .collect()
+    };
+
+    let badges = row_of("AVAILABLE");
+    assert_eq!(badges.len(), 2, "both cards should show the status badge");
+    assert!(
+        (badges[0] - badges[1]).abs() < 0.5,
+        "the status badges are not on one line: {badges:?}"
+    );
+
+    let actions = row_of("Install");
+    assert_eq!(actions.len(), 2, "both cards should show their action");
+    assert!(
+        (actions[0] - actions[1]).abs() < 0.5,
+        "the action buttons are not on one line: {actions:?}"
+    );
+}
+
+#[test]
+fn an_installed_app_draws_open_update_and_uninstall() {
+    let mut world = world();
+    world.apps[0].install = InstallState::Managed {
+        version: "0.1.7".to_owned(),
+        path: None,
+    };
+    world.apps[0].status = AppStatus::UpToDate;
+
+    let (mut app, ctx) = window(ThemeChoice::Dark);
+    let (_, text) = draw(&mut app, &ctx, &world, WINDOW_START[0], WINDOW_START[1]);
+    for label in ["Open", "Update", "Uninstall"] {
+        assert!(
+            text.iter().any(|(painted, _)| painted == label),
+            "an installed app did not paint {label}"
+        );
+    }
+}
+
+#[test]
 fn the_rail_fits_above_its_foot_in_the_smallest_window() {
     let world = world();
     let (mut app, ctx) = window(ThemeChoice::Dark);

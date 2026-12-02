@@ -11,7 +11,7 @@
 
 vn-launcher is a native desktop application optimised for vecnode/vn apps but designed for all apps. It ships with **vn-finance** and **vn-ranger**, reads their public GitHub releases, and starts what is already installed. The window is the same frame as its siblings: a top bar, a grouped rail, and one page at a time.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-3fb950.svg)](LICENSE)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-3fb950.svg)](LICENSE)
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-dea584.svg?logo=rust&logoColor=white)](#build)
 [![Edition 2024](https://img.shields.io/badge/edition-2024-dea584.svg)](#build)
 [![egui 0.36](https://img.shields.io/badge/UI-egui%200.36-8b5cf6.svg)](https://github.com/emilk/egui)
@@ -104,7 +104,9 @@ docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, PLAN, RELEASE
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+vn-launcher is licensed **AGPL-3.0-only** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+The source of every published release is the tag it was built from, in this repository.
 
 The bundled typefaces are **Inter** and **JetBrains Mono**, both under the SIL Open
-Font License 1.1; their licence texts are in [`assets/fonts/`](assets/fonts).
+Font License 1.1; their licence texts are in [`assets/fonts/`](assets/fonts) and they are
+not covered by the AGPL.
