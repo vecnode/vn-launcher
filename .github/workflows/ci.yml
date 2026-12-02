@@ -2,25 +2,25 @@ name: CI
 
 # One platform, and it is the one this project ships.
 #
-# `main` ships and `dev` is where work happens. The gate runs **once per change**: on
-# the pull request that brings it to `main`. A push to `dev` runs nothing, because a
-# work-in-progress commit should cost nothing; the pull request is the moment a change
-# is verified. A `v*` tag is the one deliberate exception: the release workflow calls
-# this file through `workflow_call`, so the tree that is published is built and tested
-# by the same gate before anything is attached to a release.
+# `main` ships and `dev` is where work happens. The gate belongs to the pull request
+# into `main`: every pull request that targets `main` runs it, and a push to `dev` — or
+# to any other branch — runs nothing at all. A `v*` tag is the one deliberate
+# exception: the release workflow calls this file through `workflow_call`, so the tree
+# that is published is built and tested by the same gate before anything is attached to
+# a release.
+#
+# There is deliberately no `paths-ignore`. A documentation-only pull request still has
+# to report the required `Windows` check, and a filtered workflow would leave it
+# "Expected" for ever.
 #
 # The window is why this is a Windows job. The release this project actually runs is
 # the Windows archive; a test suite that only ever ran on a platform nobody installs is
 # a suite about a different program.
 on:
   pull_request:
-    # The pull request that brings the change to `main`.
+    # The pull request that brings the change to `main`. This is the only trigger that
+    # runs the gate; there is no `push` trigger for any branch.
     branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'assets/logo/**'
-      - 'assets/screenshots/**'
   workflow_dispatch:
   workflow_call:
 

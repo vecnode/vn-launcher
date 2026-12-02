@@ -51,8 +51,8 @@ built-in catalog. A broken catalog is never a failure to start.
 
 | id | Repository | Colour | Notes |
 |---|---|---|---|
-| `vn-finance` | `vecnode/vn-finance` | `#1D4ED8` | A local-first tax assistant for independent workers in Portugal. Publishes a Windows archive and a `SHA256SUMS.txt` on a `vX.Y.Z` tag. |
-| `vn-ranger` | `vecnode/vn-ranger` | `#F26A21` | Reads what is running, what starts on its own and what is listening. Publishes a Windows build, a source folder for macOS and Linux, and `SHA256SUMS.txt`. |
+| `vn-finance` | `vecnode/vn-finance` | `#1D4ED8` | “OSS Private, local-first accountant for the Portuguese system. Focus on independent worker (PT-pt).” Publishes a Windows archive and a `SHA256SUMS.txt` on a `vX.Y.Z` tag. |
+| `vn-ranger` | `vecnode/vn-ranger` | `#F26A21` | “OSS scout and cleaner. Local-only, no telemetry, single Rust binary ~6–9Mb.” Publishes a Windows build, a source folder for macOS and Linux, and `SHA256SUMS.txt`. |
 
 Both are declared here because both now answer the questions in
 [`RELEASES.md`](RELEASES.md): a `vX.Y.Z` tag, one archive per system, a checksum file,

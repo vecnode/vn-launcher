@@ -278,7 +278,11 @@ fn card_contents(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, a
                         .font(theme.text.small.clone())
                         .color(theme.palette.text_secondary),
                 )
-                .wrap_mode(egui::TextWrapMode::Truncate),
+                // The taglines are the repositories' own About lines, and an About line
+                // is longer than a one-line card. Wrapping it costs one row of text and
+                // shows what the project actually says; truncating it would bring back
+                // the invented short version this catalog exists to avoid.
+                .wrap_mode(egui::TextWrapMode::Wrap),
             );
         });
     });
@@ -298,15 +302,20 @@ fn card_contents(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, width: f32, a
         }
     });
 
-    ui.add_space(SPACE_SM);
-    ui.add(
-        egui::Label::new(
-            RichText::new(explain(card))
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_tertiary),
-        )
-        .wrap_mode(egui::TextWrapMode::Truncate),
-    );
+    // A status whose explanation adds nothing — `Available`, whose version is already
+    // on the badge row — leaves no empty paragraph behind.
+    let explanation = explain(card);
+    if !explanation.is_empty() {
+        ui.add_space(SPACE_SM);
+        ui.add(
+            egui::Label::new(
+                RichText::new(explanation)
+                    .font(theme.text.small.clone())
+                    .color(theme.palette.text_tertiary),
+            )
+            .wrap_mode(egui::TextWrapMode::Truncate),
+        );
+    }
 
     // Pin the action row to the bottom of the card, keeping a margin under it. This takes
     // up the slack explicitly rather than asking egui for a bottom-up layout: the slack is

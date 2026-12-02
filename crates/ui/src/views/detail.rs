@@ -148,12 +148,15 @@ fn status_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
                 );
             }
         });
-        ui.add_space(SPACE_SM);
-        ui.label(
-            RichText::new(explain(card))
-                .font(theme.text.body.clone())
-                .color(theme.palette.text_secondary),
-        );
+        let explanation = explain(card);
+        if !explanation.is_empty() {
+            ui.add_space(SPACE_SM);
+            ui.label(
+                RichText::new(explanation)
+                    .font(theme.text.body.clone())
+                    .color(theme.palette.text_secondary),
+            );
+        }
 
         if let Some(release) = &card.release {
             if let Some(published) = release.published_at.as_deref().and_then(time::parse_iso8601) {

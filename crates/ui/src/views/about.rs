@@ -54,9 +54,9 @@ fn identity(ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
         ui.add_space(SPACE_LG);
         ui.label(
             RichText::new(
-                "One window for the personal applications: which repositories are tracked, \
-                 what each one publishes, and which of their attached files belongs on \
-                 this machine.",
+                "OSS personal application launcher in pure Rust. It shows which repositories \
+                 are tracked, what each one publishes, and which of their attached files \
+                 belongs on this machine.",
             )
             .font(theme.text.body.clone())
             .color(theme.palette.text_secondary),
