@@ -184,11 +184,10 @@ version = 1
 [[app]]
 id          = "vn-finance"
 name        = "vn-finance"
-tagline     = "Local-first personal accountancy for Portugal"
+tagline     = "OSS Private, local-first accountant for the Portuguese system. Focus on independent worker (PT-pt)."
 description = """
-The year's obligations laid out by date, with IVA, withholding and Segurança Social
-worked out from what you invoice. It reads PDF invoices into the record, keeps the
-document beside the figure, and says how much to set aside for IRS.
+vn-finance: OSS Private, local-first accountant for the Portuguese system. Focus on
+independent worker (PT-pt).
 """
 repo        = "vecnode/vn-finance"
 homepage    = "https://github.com/vecnode/vn-finance"
@@ -212,7 +211,8 @@ command = "vnfin"
 paths   = ["{install}/vnfin.exe", "{install}/vnfin"]
 ```
 
-That is the shape `assets/catalog/apps.toml` ships for `vn-finance`; the real entry's
-`description` carries one more paragraph, and `homepage` is left out because it defaults
-to the repository. The other shipped entry, `vn-ranger`, differs only in its id, tagline,
-colour, stem, binary and command; the second half of `apps.toml` is the whole of it.
+That is the shape `assets/catalog/apps.toml` ships for `vn-finance`: its tagline and
+description are the repository's own GitHub About line, with the product-name prefix
+removed from the tagline because the name is already on the line above it. The other
+shipped entry, `vn-ranger`, differs only in its id, tagline, colour, stem, binary and
+command; the second half of `apps.toml` is the whole of it.

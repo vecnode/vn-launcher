@@ -20,14 +20,13 @@ version = 1
 [[app]]
 id       = "vn-finance"
 name     = "vn-finance"
-tagline  = "Local-first personal accountancy for Portugal"
+# The repository's own About line, with the product-name prefix removed because the
+# name is already on the line above it. Do not rewrite this: it is the description the
+# project publishes for itself.
+tagline  = "OSS Private, local-first accountant for the Portuguese system. Focus on independent worker (PT-pt)."
 description = """
-The year's obligations laid out by date, with IVA, withholding and Segurança Social
-worked out from what you invoice. It reads PDF invoices into the record, keeps the
-document beside the figure, and says how much to set aside for IRS.
-
-One folder of data on one machine. It is not an accountant and never files anything,
-and the window is the only surface it has.
+vn-finance: OSS Private, local-first accountant for the Portuguese system. Focus on
+independent worker (PT-pt).
 """
 repo     = "vecnode/vn-finance"
 color    = "#1D4ED8"
@@ -56,14 +55,11 @@ paths   = ["{install}/vnfin.exe", "{install}/vnfin"]
 [[app]]
 id       = "vn-ranger"
 name     = "vn-ranger"
-tagline  = "A quiet ranger for your machine"
+# The repository's own About line, with the mark and the product-name prefix removed.
+tagline  = "OSS scout and cleaner. Local-only, no telemetry, single Rust binary ~6–9Mb."
 description = """
-Reads what is running, what starts without a person clicking it, which sockets are
-listening, and which rule pack is loaded — then says what it saw, with the evidence
-beside each finding.
-
-It has no network code of its own. Everything it learns stays on the machine, and the
-release carries a source folder for macOS and Linux as well as the Windows build.
+⚔️ vn-ranger: OSS scout and cleaner. Local-only, no telemetry, single Rust binary
+~6–9Mb.
 """
 repo     = "vecnode/vn-ranger"
 color    = "#F26A21"

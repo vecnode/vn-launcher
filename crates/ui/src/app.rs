@@ -174,7 +174,7 @@ impl Ui {
                         .color(palette.text_primary),
                 );
                 ui.label(
-                    RichText::new("One window for the personal applications.")
+                    RichText::new("OSS personal application launcher in pure Rust")
                         .font(theme.text.small.clone())
                         .color(palette.text_tertiary),
                 );

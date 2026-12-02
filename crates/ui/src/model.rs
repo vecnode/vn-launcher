@@ -470,9 +470,10 @@ pub fn explain(card: &AppCard) -> String {
             candidates.join(", ")
         ),
         AppStatus::CheckFailed { reason } => format!("GitHub could not be read: {reason}"),
-        AppStatus::Available { version, .. } => {
-            format!("Version {version} is published and ready.")
-        }
+        // The card already carries `AVAILABLE` and the version beside it. Repeating the
+        // version in a sentence underneath was the same fact twice, and the second one
+        // pushed the action row down for no new information.
+        AppStatus::Available { .. } => String::new(),
         AppStatus::UpToDate => "The newest release is already the one you have.".to_owned(),
         AppStatus::UpdateAvailable {
             installed, latest, ..

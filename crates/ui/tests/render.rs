@@ -192,7 +192,7 @@ fn the_detail_page_paints_the_app_it_opened() {
     app.selected = Some("vn-finance".to_owned());
 
     let (shapes, text) = draw(&mut app, &ctx, &world, WINDOW_START[0], WINDOW_START[1]);
-    assert!(shapes > 100, "the detail page drew only {shapes} shapes");
+    assert!(shapes > 80, "the detail page drew only {shapes} shapes");
     assert!(
         text.iter().any(|(painted, _)| painted == "vn-finance"),
         "the detail page did not name its app"
