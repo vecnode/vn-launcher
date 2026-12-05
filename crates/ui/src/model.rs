@@ -338,6 +338,18 @@ impl Tab {
             Self::About => Icon::Info,
         }
     }
+
+    /// The stable, untranslated identifier the shell persists.
+    #[must_use]
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Library => "library",
+            Self::Updates => "updates",
+            Self::Discover => "discover",
+            Self::Settings => "settings",
+            Self::About => "about",
+        }
+    }
 }
 
 /// Something a person asked for.
