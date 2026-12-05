@@ -9,23 +9,23 @@
 
 use egui::{RichText, Sense, vec2};
 
-use crate::icons::Icon;
 use crate::model::{Action, LauncherUpdate, Tone, World};
-use crate::theme::{SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// Draw the About page.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
     identity(ui, theme, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     behaviour(ui, theme);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     privacy(ui, theme, world);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     update(ui, theme, world, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     pending(ui, theme, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     colophon(ui, theme, world);
 }
 
@@ -34,35 +34,35 @@ fn identity(ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
     widgets::card(ui, theme, |ui| {
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
-            crate::icons::paint(ui.painter(), Icon::Crystal, rect, theme.palette.text_primary, 0.0);
-            ui.add_space(SPACE_MD);
+            vn_ui::brand::paint(ui.painter(), rect, &crate::look::BRAND.mark);
+            ui.add_space(theme.spacing.md);
             ui.vertical(|ui| {
                 ui.label(
                     RichText::new("vn-launcher")
-                        .font(theme.text.title.clone())
-                        .color(theme.palette.text_primary),
+                        .font(theme.strong(TextRole::Title))
+                        .color(theme.palette.text),
                 );
                 ui.add_space(2.0);
                 ui.label(
                     RichText::new(format!("Version {}", vnl_core::VERSION))
-                        .font(theme.text.mono.clone())
-                        .color(theme.palette.text_tertiary),
+                        .font(theme.font(TextRole::Mono))
+                        .color(theme.palette.text_3),
                 );
             });
         });
 
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         ui.label(
             RichText::new(
                 "OSS personal application launcher in pure Rust. It shows which repositories \
                  are tracked, what each one publishes, and which of their attached files \
                  belongs on this machine.",
             )
-            .font(theme.text.body.clone())
-            .color(theme.palette.text_secondary),
+            .font(theme.font(TextRole::Body))
+            .color(theme.palette.text_2),
         );
 
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         if widgets::button(
             ui,
             theme,
@@ -96,19 +96,19 @@ fn behaviour(ui: &mut egui::Ui, theme: &Theme) {
             "Starts an app that is already installed, and removes only what the launcher itself put there.",
         ] {
             widgets::icon_label(ui, theme, Icon::Check, line, Tone::Success);
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
         }
 
-        ui.add_space(SPACE_MD);
+        ui.add_space(theme.spacing.md);
         widgets::overline(ui, theme, "What it does not do");
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         for line in [
             "It does not download, install or update an app yet. That is a plan, not a button.",
             "It does not ask for an account, a token or a sign-in.",
             "It does not claim to have installed something it merely found on this machine.",
         ] {
             widgets::icon_label(ui, theme, Icon::Info, line, Tone::Neutral);
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
         }
     });
 }
@@ -128,20 +128,20 @@ fn privacy(ui: &mut egui::Ui, theme: &Theme, world: &World) {
             "What leaves this machine is one HTTPS request per repository, carrying nothing that identifies you.",
         ] {
             widgets::icon_label(ui, theme, Icon::Lock, line, Tone::Info);
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
         }
 
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         widgets::field(ui, theme, "Your catalog entries", &world.user_catalog, true);
-        ui.add_space(SPACE_XS);
+        ui.add_space(theme.spacing.xs);
         ui.label(
             RichText::new(if world.user_catalog_exists {
                 "This file exists and is merged over the one the launcher ships with."
             } else {
                 "Nothing has been added yet, so the launcher is using only what it ships with."
             })
-            .font(theme.text.small.clone())
-            .color(theme.palette.text_secondary),
+            .font(theme.font(TextRole::Caption))
+            .color(theme.palette.text_2),
         );
     });
 }
@@ -258,7 +258,7 @@ fn pending(ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
             {
                 actions.push(Action::OpenUrl(crate::PLAN_URL.to_owned()));
             }
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
             if widgets::button(
                 ui,
                 theme,
@@ -279,11 +279,11 @@ fn pending(ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
 fn colophon(ui: &mut egui::Ui, theme: &Theme, world: &World) {
     widgets::card(ui, theme, |ui| {
         widgets::overline(ui, theme, "Colophon");
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 widgets::field(ui, theme, "Licence", "AGPL-3.0-only", false);
-                ui.add_space(SPACE_MD);
+                ui.add_space(theme.spacing.md);
                 widgets::field(
                     ui,
                     theme,
@@ -295,21 +295,21 @@ fn colophon(ui: &mut egui::Ui, theme: &Theme, world: &World) {
                     false,
                 );
             });
-            ui.add_space(SPACE_XL);
+            ui.add_space(theme.spacing.xl);
             ui.vertical(|ui| {
                 widgets::field(ui, theme, "Typefaces", "Inter · JetBrains Mono", false);
-                ui.add_space(SPACE_MD);
+                ui.add_space(theme.spacing.md);
                 widgets::field(ui, theme, "Their licence", "SIL Open Font License 1.1", false);
             });
         });
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         ui.label(
             RichText::new(
                 "The mark, the icons and the whole interface are drawn by the application. \
                  There is no web view, no bundled browser and no JavaScript build step.",
             )
-            .font(theme.text.small.clone())
-            .color(theme.palette.text_tertiary),
+            .font(theme.font(TextRole::Caption))
+            .color(theme.palette.text_3),
         );
     });
 }

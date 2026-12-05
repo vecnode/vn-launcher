@@ -11,8 +11,8 @@ use vnl_core::Target;
 use vnl_core::catalog::AppEntry;
 use vnl_core::status::{AppStatus, InstallState, ReleaseInfo};
 
-use crate::icons::Icon;
-use crate::theme::ThemeChoice;
+use crate::look::ThemeChoice;
+use vn_ui::icons::Icon;
 
 /// A meaning the interface colours things by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

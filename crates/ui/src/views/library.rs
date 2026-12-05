@@ -10,17 +10,15 @@
 //! gone, which is what a library of ten repositories needs. The two views share the
 //! same actions and the same buttons, so nothing is possible in one and not the other.
 
-use egui::{CornerRadius, RichText, Sense, Stroke, StrokeKind, vec2};
+use egui::{RichText, Sense, Stroke, StrokeKind, vec2};
 use vnl_core::status::AppStatus;
 
-use crate::icons::Icon;
+use crate::layout::{ACTION_ROW_HEIGHT, CARD_HEIGHT, CARD_MIN_WIDTH};
 use crate::model::{Action, AppCard, LibraryView, Tab, World, deferred_reason, describe};
-use crate::theme::{
-    ACTION_ROW_HEIGHT, CARD_HEIGHT, CARD_MIN_WIDTH, RADIUS_LG, RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM,
-    SPACE_XS, Theme,
-};
 use crate::views::{self};
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// The height of one row in the list view.
 ///
@@ -108,7 +106,7 @@ fn grid(
     // children *on top of* any explicit space, and those extra eight points per gap are
     // what used to push the last card of a row past the right margin — the row was
     // `8 × (columns - 1)` wider than the width the columns were computed from.
-    let gap = SPACE_LG;
+    let gap = theme.spacing.lg;
     let available = ui.available_width();
     let columns = (((available + gap) / (CARD_MIN_WIDTH + gap)).floor() as usize).clamp(1, 4);
     let width = ((available - gap * columns.saturating_sub(1) as f32) / columns as f32)
@@ -143,7 +141,7 @@ fn list(ui: &mut egui::Ui, theme: &Theme, cards: &[&AppCard], actions: &mut Vec<
     for (index, card) in cards.iter().enumerate() {
         row_widget(ui, theme, card, actions);
         if index + 1 < rows {
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
         }
     }
 }
@@ -164,14 +162,14 @@ fn card_widget(
     if ui.is_rect_visible(rect) {
         ui.painter().rect(
             rect,
-            CornerRadius::same(RADIUS_LG),
-            theme.palette.bg_elevated,
-            Stroke::new(1.0, theme.palette.border_subtle),
+            theme.radii.corner_large(),
+            theme.palette.surface_2,
+            Stroke::new(1.0, theme.palette.border),
             StrokeKind::Inside,
         );
     }
 
-    let padding = SPACE_LG;
+    let padding = theme.spacing.lg;
     let content_rect = rect.shrink(padding);
     let mut child = ui.new_child(
         egui::UiBuilder::new()
@@ -183,8 +181,8 @@ fn card_widget(
     if response.hovered() {
         ui.painter().rect_stroke(
             rect,
-            CornerRadius::same(RADIUS_LG),
-            Stroke::new(1.0, theme.palette.border_strong),
+            theme.radii.corner_large(),
+            Stroke::new(1.0, theme.palette.border_2),
             StrokeKind::Inside,
         );
     }
@@ -202,9 +200,9 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Ve
     if ui.is_rect_visible(rect) {
         ui.painter().rect(
             rect,
-            CornerRadius::same(RADIUS_MD),
-            theme.palette.bg_elevated,
-            Stroke::new(1.0, theme.palette.border_subtle),
+            theme.radii.corner_medium(),
+            theme.palette.surface_2,
+            Stroke::new(1.0, theme.palette.border),
             StrokeKind::Inside,
         );
     }
@@ -212,11 +210,14 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Ve
     // Two exact regions rather than one layout, so the action keeps the same position in
     // every row whatever its label is. "Launch" and "Repository" are 54 points apart, and
     // a row whose button moved because of its own text would defeat the point of a list.
-    let content = rect.shrink2(vec2(SPACE_LG, SPACE_MD));
+    let content = rect.shrink2(vec2(theme.spacing.lg, theme.spacing.md));
     let action_width = ACTION_COLUMN_WIDTH.min((content.width() * 0.4).max(96.0));
     let text_rect = egui::Rect::from_min_max(
         content.min,
-        egui::pos2(content.right() - action_width - SPACE_MD, content.bottom()),
+        egui::pos2(
+            content.right() - action_width - theme.spacing.md,
+            content.bottom(),
+        ),
     );
     let action_rect = egui::Rect::from_min_max(
         egui::pos2(content.right() - action_width, content.top()),
@@ -231,29 +232,29 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Ve
 
     let colour = egui::Color32::from_rgb(card.entry.color.r, card.entry.color.g, card.entry.color.b);
     widgets::brand_tile(&mut text, 32.0, colour, &card.entry.monogram());
-    text.add_space(SPACE_MD);
+    text.add_space(theme.spacing.md);
 
-    let column_width = (text_rect.width() - 32.0 - SPACE_MD).max(1.0);
+    let column_width = (text_rect.width() - 32.0 - theme.spacing.md).max(1.0);
     text.vertical(|ui| {
         ui.set_width(column_width);
         ui.add(
             egui::Label::new(
                 RichText::new(&card.entry.name)
-                    .font(theme.text.label.clone())
-                    .color(theme.palette.text_primary),
+                    .font(theme.strong(TextRole::Label))
+                    .color(theme.palette.text),
             )
             .wrap_mode(egui::TextWrapMode::Truncate),
         );
-        ui.add_space(SPACE_XS);
+        ui.add_space(theme.spacing.xs);
         ui.horizontal(|ui| {
             let (label, tone) = describe(&card.status);
             widgets::badge(ui, theme, label, tone);
             if let Some(version) = card.shown_version() {
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 ui.label(
                     RichText::new(version)
-                        .font(theme.text.mono.clone())
-                        .color(theme.palette.text_tertiary),
+                        .font(theme.font(TextRole::Mono))
+                        .color(theme.palette.text_3),
                 );
             }
         });
@@ -269,8 +270,8 @@ fn row_widget(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Ve
     if response.hovered() {
         ui.painter().rect_stroke(
             rect,
-            CornerRadius::same(RADIUS_MD),
-            Stroke::new(1.0, theme.palette.border_strong),
+            theme.radii.corner_medium(),
+            Stroke::new(1.0, theme.palette.border_2),
             StrokeKind::Inside,
         );
     }
@@ -295,7 +296,7 @@ fn card_contents(
 ) {
     let width = content.width();
     let colour = egui::Color32::from_rgb(card.entry.color.r, card.entry.color.g, card.entry.color.b);
-    let about_width = (width - 40.0 - SPACE_MD).max(1.0);
+    let about_width = (width - 40.0 - theme.spacing.md).max(1.0);
 
     // Band 1: the mark, the name and the repository's About line, in a fixed height.
     let header_rect = egui::Rect::from_min_size(content.min, vec2(width, CARD_HEADER));
@@ -305,15 +306,15 @@ fn card_contents(
             .layout(egui::Layout::left_to_right(egui::Align::Min)),
     );
     widgets::brand_tile(&mut header, 40.0, colour, &card.entry.monogram());
-    header.add_space(SPACE_MD);
+    header.add_space(theme.spacing.md);
     header.vertical(|ui| {
         ui.set_width(about_width);
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.add(
             egui::Label::new(
                 RichText::new(&card.entry.name)
-                    .font(theme.text.heading.clone())
-                    .color(theme.palette.text_primary),
+                    .font(theme.strong(TextRole::SectionTitle))
+                    .color(theme.palette.text),
             )
             .wrap_mode(egui::TextWrapMode::Truncate),
         );
@@ -322,8 +323,8 @@ fn card_contents(
         if !about.is_empty() {
             let galley = ui.painter().layout(
                 about.to_owned(),
-                theme.text.small.clone(),
-                theme.palette.text_secondary,
+                theme.font(TextRole::Caption),
+                theme.palette.text_2,
                 about_width,
             );
             // An About that needs more than the band allows is not shown at all: it is
@@ -332,15 +333,14 @@ fn card_contents(
             if galley.rows.len() <= CARD_ABOUT_ROWS {
                 ui.add_space(2.0);
                 let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
-                ui.painter()
-                    .galley(rect.min, galley, theme.palette.text_secondary);
+                ui.painter().galley(rect.min, galley, theme.palette.text_2);
             }
         }
     });
 
     // Band 2: the verdict, on the same line in every card.
     let status_rect = egui::Rect::from_min_size(
-        egui::pos2(content.left(), header_rect.bottom() + SPACE_SM),
+        egui::pos2(content.left(), header_rect.bottom() + theme.spacing.sm),
         vec2(width, 20.0),
     );
     let mut status = ui.new_child(
@@ -351,11 +351,11 @@ fn card_contents(
     let (label, tone) = describe(&card.status);
     widgets::badge(&mut status, theme, label, tone);
     if let Some(version) = card.shown_version() {
-        status.add_space(SPACE_SM);
+        status.add_space(theme.spacing.sm);
         status.label(
             RichText::new(version)
-                .font(theme.text.mono.clone())
-                .color(theme.palette.text_tertiary),
+                .font(theme.font(TextRole::Mono))
+                .color(theme.palette.text_3),
         );
     }
 
@@ -363,7 +363,7 @@ fn card_contents(
     // half-empty card: the card is sized for exactly these bands, so the buttons sit
     // under the badge and every card keeps the same shape.
     let action_rect = egui::Rect::from_min_size(
-        egui::pos2(content.left(), status_rect.bottom() + SPACE_LG),
+        egui::pos2(content.left(), status_rect.bottom() + theme.spacing.lg),
         vec2(width, ACTION_ROW_HEIGHT),
     );
     let mut action = ui.new_child(

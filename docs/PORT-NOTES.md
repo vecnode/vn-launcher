@@ -1,82 +1,61 @@
-# Port notes — vn-launcher on vn-core 0.2.1
+# Port notes — vn-launcher on vn-core 0.3.0
 
-Working notes for `port/vn-core-0.2.0`. The plan is [vn-core's PLAN-0.2](https://github.com/vecnode/vn-core/blob/main/docs/PLAN-0.2.md);
-this page records the decisions the launcher's own code forces, so they are not rediscovered
-in the middle of a commit.
+Working notes for `port/vn-core-0.3.0`. The plan is [vn-core's
+PLAN-0.2](https://github.com/vecnode/vn-core/blob/main/docs/PLAN-0.2.md); this page
+records what the launcher's own code decided, so the next port does not rediscover it.
 
-## Done
+The previous pass (`port/vn-core-0.2.0` → PR #4) put the launcher on the suite's shell,
+native layer and logger. This pass finishes the drawing half: the look is now a value in
+`vn_ui::theme`, and the launcher's own copies of it are gone.
 
-| Module | Replaced by | Commit |
-| --- | --- | --- |
-| `crates/core/src/color.rs` | `vn_core::color::Rgb` | `93f3183` |
-| `crates/core/src/platform.rs` | `vn_core::target` | `e33975c` |
-| `crates/core/src/time.rs` | `vn_core::time` | `64f53d8` |
-| `crates/core/src/version.rs` (parser) | `vn_core::version::Tag` behind a label adapter | `586a8a0` |
+## What moved, and what is left
 
-`semver` is no longer a dependency. The pure core is now the launcher's domain only:
-catalogue, manifest, asset choice, release selection, status.
+| Was | Now |
+| --- | --- |
+| `crates/ui/src/theme.rs` (309 lines): palette adapter, spacing, radii, type scale, `Theme` | `vn_ui::theme::Theme` — palette, `TypeScale`, `Spacing`, `Radii` and `Geometry`, as a `Copy` value |
+| `crates/ui/src/icons.rs` (367 lines, 21 glyphs) | `vn_ui::icons` — 39 glyphs, including the 14 this port added upstream |
+| `Palette` field names (`bg_base`, `text_primary`, …) | the kit's names (`bg`, `text`, …) at every call site |
+| `theme.text.label.clone()` | `theme.strong(TextRole::Label)` |
+| `CornerRadius::same(RADIUS_MD)` | `theme.radii.corner_medium()` |
+| `SPACE_LG` and friends | `theme.spacing.lg` and friends |
 
-## Decisions before the native layer moves
+Net: **1 052 lines deleted, 369 added**.
 
-### 1. Folder layout
+What stays, and why:
 
-The launcher has three distinct folders: `config` (`%APPDATA%\vn-launcher`), `cache`
-(`%LOCALAPPDATA%\vn-launcher\cache`) and `data` (`%LOCALAPPDATA%\vn-launcher\data`).
-`vn_platform::Paths::for_app` has `data` and `config` in the roaming folder, `cache` in
-the local one, plus `log`. Moving the launcher to it changes where `apps.toml`,
-`feeds.json` and installed apps live.
+- `crates/ui/src/look.rs` (76 lines) — the launcher's `Brand` (its name, its azure accent,
+  the four geometry numbers it disagrees with: a 264-point rail, a 64-point top bar, a
+  34-point row and a 62-point foot) and its `ThemeChoice` (System / Dark / Light). The
+  suite pins light or dark; this application offers "follow the desktop", so resolving
+  that choice is the launcher's policy and not the kit's.
+- `crates/ui/src/layout.rs` (19 lines) — the card metrics (`CARD_MIN_WIDTH`,
+  `CARD_HEIGHT`, `ACTION_ROW_HEIGHT`, `CARD_PADDING`). No other application has a library
+  card, and the two-consumer rule is what keeps the theme from growing fields one product
+  reads.
+- `crates/ui/src/widgets.rs` — the launcher's composites: its four button kinds, the
+  monogram tile, the dismissible notice banner, the empty state with an action, and its
+  two-part field. The primitives it used to re-implement (`card`, `badge`, `section`,
+  `search_field`, `separator`, `icon_button`, `icon_toggle`, `icon_label`) now delegate in
+  one line to `vn_ui::widgets`. Removing those shims means editing ~100 call sites for no
+  behaviour change; it is a follow-up, not part of this release.
 
-**Decision:** adopt `Paths::for_app("vn-launcher", "VN_LAUNCHER")` and keep the launcher's
-three *derived* paths as small helpers beside it (`user_catalog()`, `feed_cache()`,
-`install_root()`). On first run of the ported build, if the old config file exists and the
-new one does not, copy it once and say so in a notice. Installed apps are the one thing
-that must not move silently; the install root stays `data/apps` and the migration is
-stated in the pull request.
+## Visual changes, stated rather than hidden
 
-### 2. Feed cache
+The suite's tokens win where the launcher had drifted:
 
-`vn_net::cache::ResponseCache` is a TTL JSON cache with a key and a value; the launcher's
-`cache.rs` stores the parsed feed per repository. The two are close but not identical: the
-launcher's cache is keyed by repository and invalidated by a `checked_at` stamp, and it
-also records the ETag/`If-None-Match` from `ureq`.
+- radii are 4 / 6 / 10 rather than 4 / 10 / 14 — a card's corner is the suite's 6;
+- `MICRO` is 11 px rather than 10.5 (the suite's readable floor), `MONO` 11.5 rather than
+  12, and section headings 17 rather than 15;
+- the content margin stays 24 and the top bar 64, because they are in the launcher's own
+  `Geometry` value.
 
-**Decision:** use `ResponseCache` for the body and keep the conditional-request state in
-the launcher's `feed` module (which is domain: which repository, which headers). Delete
-`cache.rs`; do not teach `vn_net` about GitHub's conditional requests.
+The render tests (`tests/render.rs`) draw every destination in both palettes at the
+minimum window, so the layout is checked even though the colour is not asserted.
 
-### 3. Typefaces
+## Order of the remaining work
 
-`vn_ui::fonts` embeds Inter Regular and SemiBold. The launcher embeds Regular, Medium,
-SemiBold and Bold, and its `Text` scale names all four.
+The launcher is feature-complete for this wave. The follow-ups, in order of value:
 
-**Decision:** the suite's two faces win. `Text` keeps its field names (a page still asks
-for `display`, `label`, `micro`), but the faces collapse to regular/semibold; the scale
-keeps the sizes. A weight that disappears is a one-line `RichText::family` change in the
-kit, not a fifth font file. If the launcher's screens read worse at the end, the answer
-is a token in `vn-ui`, argued centrally — not a private font restored here.
-
-### 4. The chrome
-
-`vnl_ui::Ui::show` draws the top bar, rail, page header and content itself. `vn_shell`
-owns those and calls a page callback with `(ui, screen)`.
-
-**Decision:** the first shell commit replaces `Ui::show`'s frame with `Chrome::show` and
-moves each view's body into the callback. The rail's footer ("Data stays on this
-computer") and the library's view switch are `View::footer` and `View::header_tools`; if
-`View::footer` does not exist in 0.2.1, that is the first 0.2.2 candidate, not a local
-panel.
-
-### 5. Logging
-
-`env_logger` goes; `vn_platform::log::init` + `vn_shell::logs::Logs` arrive. The
-launcher's worker already sends `Response` values to the window; log records are a
-separate channel and the Log page is a fifth `Screen`, not a modal.
-
-## Order of the remaining commits
-
-1. fonts + theme scale (visual change isolated, tests still draw).
-2. widgets: the launcher's `ButtonKind`/`card`/`badge` calls to `vn_ui::widgets`; one view per commit.
-3. icons: `vn_ui::icons::Icon`; the launcher's crystal becomes `Mark`.
-4. shell: `Chrome`, `Screen`, `Prefs`, `Jobs`.
-5. native: `paths`, `cache`, `http`, `feed`, `launch`, `detect`.
-6. log + Log screen, then the deletion table and the pull request.
+1. the widget shims, when the views are next edited (one commit, mechanical);
+2. the install/update pipeline, which is the launcher's own product plan
+   ([docs/PLAN.md](PLAN.md)) and not part of the core port.

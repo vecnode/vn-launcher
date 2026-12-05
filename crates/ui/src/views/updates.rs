@@ -1,12 +1,12 @@
 //! The apps that have something to do.
 
-use egui::{Color32, CornerRadius, RichText, Sense, Stroke, StrokeKind, vec2};
+use egui::{Color32, RichText, Sense, Stroke, StrokeKind, vec2};
 
-use crate::icons::Icon;
 use crate::model::{Action, AppCard, World, describe, explain};
-use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, Theme};
 use crate::views;
 use crate::widgets;
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// Draw the updates surface.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
@@ -32,15 +32,15 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<A
         widgets::card(ui, theme, |ui| {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-                crate::icons::paint(ui.painter(), Icon::Check, rect, theme.palette.success, 1.8);
-                ui.add_space(SPACE_SM);
+                vn_ui::icons::draw(ui.painter(), rect, theme.palette.ok, Icon::Check);
+                ui.add_space(theme.spacing.sm);
                 ui.label(
                     RichText::new("Nothing to update")
-                        .font(theme.text.heading.clone())
-                        .color(theme.palette.text_primary),
+                        .font(theme.strong(TextRole::SectionTitle))
+                        .color(theme.palette.text),
                 );
             });
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
             ui.label(
                 RichText::new(
                     "Every repository the launcher tracks either matches what is installed, or \
@@ -48,8 +48,8 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<A
                      not updates, so they are not counted here — you will find them in the \
                      Library.",
                 )
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_secondary),
+                .font(theme.font(TextRole::Caption))
+                .color(theme.palette.text_2),
             );
         });
         return;
@@ -57,18 +57,18 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<A
 
     for card in attention {
         row(ui, theme, card, actions);
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
     }
 
-    ui.add_space(SPACE_MD);
+    ui.add_space(theme.spacing.md);
     ui.label(
         RichText::new(
             "Updating is not switched on yet: it arrives with downloading and installing, once \
              every repository publishes releases the same way. Removing an app is available \
              from its detail page.",
         )
-        .font(theme.text.small.clone())
-        .color(theme.palette.text_tertiary),
+        .font(theme.font(TextRole::Caption))
+        .color(theme.palette.text_3),
     );
 }
 
@@ -79,14 +79,14 @@ fn row(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Vec<Actio
     if ui.is_rect_visible(rect) {
         ui.painter().rect(
             rect,
-            CornerRadius::same(RADIUS_MD),
-            theme.palette.bg_elevated,
-            Stroke::new(1.0, theme.palette.border_subtle),
+            theme.radii.corner_medium(),
+            theme.palette.surface_2,
+            Stroke::new(1.0, theme.palette.border),
             StrokeKind::Inside,
         );
     }
 
-    let content = rect.shrink(SPACE_LG);
+    let content = rect.shrink(theme.spacing.lg);
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(content)
@@ -96,19 +96,19 @@ fn row(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Vec<Actio
     child.horizontal(|ui| {
         let colour = Color32::from_rgb(card.entry.color.r, card.entry.color.g, card.entry.color.b);
         widgets::brand_tile(ui, 40.0, colour, &card.entry.monogram());
-        ui.add_space(SPACE_MD);
+        ui.add_space(theme.spacing.md);
 
         let block = ui.vertical(|ui| {
             // The tile and its spacing are already placed, so only the remainder is
             // available for the text column.
-            ui.set_width((ui.available_width() - SPACE_SM).max(120.0));
+            ui.set_width((ui.available_width() - theme.spacing.sm).max(120.0));
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(&card.entry.name)
-                        .font(theme.text.heading.clone())
-                        .color(theme.palette.text_primary),
+                        .font(theme.strong(TextRole::SectionTitle))
+                        .color(theme.palette.text),
                 );
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 let (label, tone) = describe(&card.status);
                 widgets::badge(ui, theme, label, tone);
             });
@@ -116,8 +116,8 @@ fn row(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Vec<Actio
             ui.add(
                 egui::Label::new(
                     RichText::new(explain(card))
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
+                        .font(theme.font(TextRole::Caption))
+                        .color(theme.palette.text_2),
                 )
                 .wrap_mode(egui::TextWrapMode::Truncate),
             );
@@ -132,8 +132,8 @@ fn row(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut Vec<Actio
     if response.hovered() {
         ui.painter().rect_stroke(
             rect,
-            CornerRadius::same(RADIUS_MD),
-            Stroke::new(1.0, theme.palette.border_strong),
+            theme.radii.corner_medium(),
+            Stroke::new(1.0, theme.palette.border_2),
             StrokeKind::Inside,
         );
     }

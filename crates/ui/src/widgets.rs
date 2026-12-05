@@ -10,9 +10,9 @@ use egui::{
     vec2,
 };
 
-use crate::icons::{self, Icon};
 use crate::model::{Notice, Tone};
-use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
+use vn_ui::icons::{self, Icon};
+use vn_ui::theme::{TextRole, Theme};
 
 /// How prominent a button is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,9 +26,6 @@ pub enum ButtonKind {
     /// Something destructive.
     Danger,
 }
-
-/// The padding a card leaves between its edge and its contents.
-pub const CARD_PADDING: f32 = SPACE_LG;
 
 /// Draw a card filling the width available to it, and run `add_contents` inside.
 ///
@@ -45,12 +42,12 @@ pub fn tone_colors(theme: &Theme, tone: Tone) -> (Color32, Color32) {
     let palette = &theme.palette;
     let alpha = if theme.dark { 38 } else { 26 };
     let (foreground, base) = match tone {
-        Tone::Neutral => (palette.text_secondary, palette.border_strong),
+        Tone::Neutral => (palette.text_2, palette.border_2),
         Tone::Accent => (palette.accent, palette.accent),
-        Tone::Success => (palette.success, palette.success),
-        Tone::Warning => (palette.warning, palette.warning),
+        Tone::Success => (palette.ok, palette.ok),
+        Tone::Warning => (palette.warn, palette.warn),
         Tone::Danger => (palette.danger, palette.danger),
-        Tone::Info => (palette.info, palette.info),
+        Tone::Info => (palette.accent, palette.accent),
     };
     (
         foreground,
@@ -89,7 +86,7 @@ pub fn brand_tile(ui: &mut Ui, size: f32, colour: Color32, monogram: &str) -> Re
     let font = FontId::new(size * 0.38, vn_ui::fonts::semibold());
     let galley = ui.painter().layout_no_wrap(monogram.to_owned(), font, ink);
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same(RADIUS_MD), colour);
+    painter.rect_filled(rect, vn_ui::theme::Radii::SUITE.corner_medium(), colour);
     painter.galley(
         pos2(
             rect.center().x - galley.size().x / 2.0,
@@ -150,41 +147,41 @@ fn button_impl(
     let (base, hover, pressed, foreground, stroke) = match kind {
         ButtonKind::Primary => (
             palette.accent,
-            palette.accent_hover,
-            palette.accent_pressed,
-            palette.on_accent,
+            palette.accent_2,
+            palette.accent_2,
+            palette.accent_fg,
             Stroke::NONE,
         ),
         ButtonKind::Secondary => (
-            palette.bg_elevated,
-            palette.bg_hover,
-            palette.bg_active,
-            palette.text_primary,
-            Stroke::new(1.0, palette.border_subtle),
+            palette.surface_2,
+            palette.surface_3,
+            palette.surface_3,
+            palette.text,
+            Stroke::new(1.0, palette.border),
         ),
         ButtonKind::Ghost => (
             Color32::TRANSPARENT,
-            palette.bg_hover,
-            palette.bg_active,
-            palette.text_secondary,
+            palette.surface_3,
+            palette.surface_3,
+            palette.text_2,
             Stroke::NONE,
         ),
         ButtonKind::Danger => (
-            palette.bg_elevated,
-            crate::theme::Palette::tint(palette.danger, 46),
-            crate::theme::Palette::tint(palette.danger, 74),
+            palette.surface_2,
+            vn_ui::theme::Palette::tint(palette.danger, 46),
+            vn_ui::theme::Palette::tint(palette.danger, 74),
             palette.danger,
-            Stroke::new(1.0, crate::theme::Palette::tint(palette.danger, 90)),
+            Stroke::new(1.0, vn_ui::theme::Palette::tint(palette.danger, 90)),
         ),
     };
 
     let galley = ui
         .painter()
-        .layout_no_wrap(text.to_owned(), theme.text.label.clone(), foreground);
+        .layout_no_wrap(text.to_owned(), theme.strong(TextRole::Label), foreground);
 
     let icon_size = 15.0;
-    let gap = if icon.is_some() { SPACE_SM } else { 0.0 };
-    let width = galley.size().x + if icon.is_some() { icon_size + gap } else { 0.0 } + SPACE_MD * 2.0;
+    let gap = if icon.is_some() { theme.spacing.sm } else { 0.0 };
+    let width = galley.size().x + if icon.is_some() { icon_size + gap } else { 0.0 } + theme.spacing.md * 2.0;
     let size = vec2(width_override.unwrap_or(width.max(64.0)), 32.0);
 
     let sense = if enabled { Sense::click() } else { Sense::hover() };
@@ -206,15 +203,15 @@ fn button_impl(
         // brightens, and a primary button lifts one step. A hover that only changes a
         // shade nobody has memorised reads as a button that did not notice the pointer.
         let stroke = match (kind, hovered) {
-            (ButtonKind::Secondary, true) => Stroke::new(1.0, palette.border_strong),
-            (ButtonKind::Primary, true) => Stroke::new(1.0, palette.accent_hover),
-            (ButtonKind::Danger, true) => Stroke::new(1.0, crate::theme::Palette::tint(palette.danger, 140)),
+            (ButtonKind::Secondary, true) => Stroke::new(1.0, palette.border_2),
+            (ButtonKind::Primary, true) => Stroke::new(1.0, palette.accent_2),
+            (ButtonKind::Danger, true) => Stroke::new(1.0, vn_ui::theme::Palette::tint(palette.danger, 140)),
             _ => stroke,
         };
         let foreground = if !enabled {
-            palette.text_tertiary
+            palette.text_3
         } else if hovered && matches!(kind, ButtonKind::Ghost) {
-            palette.text_primary
+            palette.text
         } else {
             foreground
         };
@@ -222,19 +219,19 @@ fn button_impl(
         let painter = ui.painter();
         painter.rect(
             rect,
-            CornerRadius::same(RADIUS_MD),
+            theme.radii.corner_medium(),
             fill,
             stroke,
             StrokeKind::Inside,
         );
 
-        let mut left = rect.left() + SPACE_MD;
+        let mut left = rect.left() + theme.spacing.md;
         if let Some(icon) = icon {
             let icon_rect = Rect::from_min_size(
                 pos2(left, rect.center().y - icon_size / 2.0),
                 vec2(icon_size, icon_size),
             );
-            icons::paint(painter, icon, icon_rect, foreground, 1.6);
+            icons::draw(painter, icon_rect, foreground, icon);
             left += icon_size + gap;
         }
         painter.galley(
@@ -260,25 +257,20 @@ pub fn icon_button(ui: &mut Ui, theme: &Theme, icon: Icon, tooltip: &str, enable
     if ui.is_rect_visible(rect) {
         let palette = &theme.palette;
         if enabled && (response.hovered() || response.is_pointer_button_down_on()) {
-            let fill = if response.is_pointer_button_down_on() {
-                palette.bg_active
-            } else {
-                palette.bg_hover
-            };
             ui.painter()
-                .rect_filled(rect, CornerRadius::same(RADIUS_MD), fill);
+                .rect_filled(rect, theme.radii.corner_medium(), palette.surface_3);
         }
         let colour = if enabled {
             if response.hovered() {
-                palette.text_primary
+                palette.text
             } else {
-                palette.text_secondary
+                palette.text_2
             }
         } else {
-            palette.text_tertiary
+            palette.text_3
         };
         let inner = rect.shrink(8.0);
-        icons::paint(ui.painter(), icon, inner, colour, 1.6);
+        icons::draw(ui.painter(), inner, colour, icon);
     }
 
     let response = if enabled {
@@ -314,29 +306,26 @@ pub fn icon_toggle(
     if ui.is_rect_visible(rect) {
         let palette = &theme.palette;
         let fill = if selected {
-            crate::theme::Palette::tint(palette.accent, if theme.dark { 46 } else { 30 })
-        } else if enabled && response.is_pointer_button_down_on() {
-            palette.bg_active
-        } else if enabled && response.hovered() {
-            palette.bg_hover
+            vn_ui::theme::Palette::tint(palette.accent, if theme.dark { 46 } else { 30 })
+        } else if enabled && (response.is_pointer_button_down_on() || response.hovered()) {
+            palette.surface_3
         } else {
             Color32::TRANSPARENT
         };
         if fill != Color32::TRANSPARENT {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(RADIUS_MD), fill);
+            ui.painter().rect_filled(rect, theme.radii.corner_medium(), fill);
         }
 
         let colour = if selected {
             palette.accent
         } else if !enabled {
-            palette.text_tertiary
+            palette.text_3
         } else if response.hovered() {
-            palette.text_primary
+            palette.text
         } else {
-            palette.text_secondary
+            palette.text_2
         };
-        icons::paint(ui.painter(), icon, rect.shrink(8.0), colour, 1.6);
+        icons::draw(ui.painter(), rect.shrink(8.0), colour, icon);
     }
 
     let response = if enabled {
@@ -353,7 +342,7 @@ pub fn icon_toggle(
 
 /// A small upper-case label above a group.
 pub fn overline(ui: &mut Ui, theme: &Theme, text: &str) {
-    micro_label(ui, theme, text, theme.palette.text_tertiary);
+    micro_label(ui, theme, text, theme.palette.text_3);
 }
 
 /// A rail group's heading: small, upper-case, and quieter than anything it names.
@@ -367,8 +356,8 @@ pub fn search_field(ui: &mut Ui, theme: &Theme, text: &mut String, width: f32) -
         egui::TextEdit::singleline(text)
             .hint_text("Search")
             .desired_width(width)
-            .font(theme.text.body.clone())
-            .margin(Margin::symmetric(SPACE_MD as i8, 7)),
+            .font(theme.font(TextRole::Body))
+            .margin(Margin::symmetric(theme.spacing.md as i8, 7)),
     )
 }
 
@@ -382,26 +371,26 @@ pub fn field(ui: &mut Ui, theme: &Theme, label: &str, value: &str, monospace: bo
     ui.vertical(|ui| {
         ui.label(
             RichText::new(label.to_uppercase())
-                .font(theme.text.micro.clone())
-                .color(theme.palette.text_tertiary),
+                .font(theme.font(TextRole::Micro))
+                .color(theme.palette.text_3),
         );
         ui.add_space(2.0);
-        let text = RichText::new(value).color(theme.palette.text_primary);
+        let text = RichText::new(value).color(theme.palette.text);
         ui.label(if monospace {
-            text.font(theme.text.mono.clone())
+            text.font(theme.font(TextRole::Mono))
         } else {
-            text.font(theme.text.body.clone())
+            text.font(theme.font(TextRole::Body))
         });
     });
 }
 
 /// A hairline rule.
 pub fn separator(ui: &mut Ui, theme: &Theme) {
-    ui.add_space(SPACE_MD);
+    ui.add_space(theme.spacing.md);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter()
-        .rect_filled(rect, CornerRadius::ZERO, theme.palette.border_subtle);
-    ui.add_space(SPACE_MD);
+        .rect_filled(rect, CornerRadius::ZERO, theme.palette.border);
+    ui.add_space(theme.spacing.md);
 }
 
 /// A centred explanation for an empty surface.
@@ -417,23 +406,23 @@ pub fn empty_state(
 ) -> Option<Response> {
     let mut clicked = None;
     ui.vertical_centered(|ui| {
-        ui.add_space(SPACE_XL * 2.0);
+        ui.add_space(theme.spacing.xl * 2.0);
         let (rect, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
-        icons::paint(ui.painter(), icon, rect, theme.palette.text_tertiary, 1.4);
-        ui.add_space(SPACE_LG);
+        icons::draw(ui.painter(), rect, theme.palette.text_3, icon);
+        ui.add_space(theme.spacing.lg);
         ui.label(
             RichText::new(title)
-                .font(theme.text.title.clone())
-                .color(theme.palette.text_primary),
+                .font(theme.strong(TextRole::Title))
+                .color(theme.palette.text),
         );
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.label(
             RichText::new(detail)
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_secondary),
+                .font(theme.font(TextRole::Caption))
+                .color(theme.palette.text_2),
         );
         if let Some((label, icon)) = action {
-            ui.add_space(SPACE_XL);
+            ui.add_space(theme.spacing.xl);
             ui.vertical_centered(|ui| {
                 ui.set_max_width(220.0);
                 let response = button(ui, theme, ButtonKind::Primary, Some(icon), label, true);
@@ -442,7 +431,7 @@ pub fn empty_state(
                 }
             });
         }
-        ui.add_space(SPACE_XL);
+        ui.add_space(theme.spacing.xl);
     });
     clicked
 }
@@ -455,30 +444,30 @@ pub fn notice_banner(ui: &mut Ui, theme: &Theme, notice: &Notice) -> Response {
     let (foreground, background) = tone_colors(theme, notice.tone);
     let frame = egui::Frame::new()
         .fill(background)
-        .stroke(Stroke::new(1.0, crate::theme::Palette::tint(foreground, 90)))
-        .corner_radius(CornerRadius::same(RADIUS_MD))
-        .inner_margin(Margin::symmetric(SPACE_MD as i8, SPACE_SM as i8));
+        .stroke(Stroke::new(1.0, vn_ui::theme::Palette::tint(foreground, 90)))
+        .corner_radius(theme.radii.corner_medium())
+        .inner_margin(Margin::symmetric(theme.spacing.md as i8, theme.spacing.sm as i8));
 
     frame
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
-                icons::paint(ui.painter(), Icon::Alert, rect, foreground, 1.6);
-                ui.add_space(SPACE_SM);
+                icons::draw(ui.painter(), rect, foreground, Icon::Alert);
+                ui.add_space(theme.spacing.sm);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let dismiss = icon_button(ui, theme, Icon::Close, "Dismiss", true);
                     ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
                         ui.label(
                             RichText::new(&notice.title)
-                                .font(theme.text.label.clone())
-                                .color(theme.palette.text_primary),
+                                .font(theme.strong(TextRole::Label))
+                                .color(theme.palette.text),
                         );
                         if let Some(detail) = &notice.detail {
                             ui.add_space(2.0);
                             ui.label(
                                 RichText::new(detail)
-                                    .font(theme.text.small.clone())
-                                    .color(theme.palette.text_secondary),
+                                    .font(theme.font(TextRole::Caption))
+                                    .color(theme.palette.text_2),
                             );
                         }
                     });
@@ -496,12 +485,12 @@ pub fn icon_label(ui: &mut Ui, theme: &Theme, icon: Icon, text: &str, tone: Tone
     let (foreground, _) = tone_colors(theme, tone);
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-        icons::paint(ui.painter(), icon, rect, foreground, 1.5);
-        ui.add_space(SPACE_XS);
+        icons::draw(ui.painter(), rect, foreground, icon);
+        ui.add_space(theme.spacing.xs);
         ui.label(
             RichText::new(text)
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_secondary),
+                .font(theme.font(TextRole::Caption))
+                .color(theme.palette.text_2),
         );
     });
 }

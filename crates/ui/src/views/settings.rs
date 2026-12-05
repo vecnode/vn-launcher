@@ -8,20 +8,21 @@
 //! There is also no update *schedule*. The launcher never asks about its own
 //! releases in the background; there is one button, and it is pressed on purpose.
 
-use egui::{CornerRadius, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 
 use crate::app::Ui as State;
-use crate::icons::Icon;
+use crate::look::ThemeChoice;
 use crate::model::{Action, World};
-use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, Theme, ThemeChoice};
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// Draw the settings surface.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
     appearance(ui, theme, state, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     releases(ui, theme, world, state, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
     storage(ui, theme, world, actions);
 }
 
@@ -36,14 +37,14 @@ fn appearance(ui: &mut egui::Ui, theme: &Theme, state: &mut State, actions: &mut
                     state.theme_choice = choice;
                     actions.push(Action::SetTheme(choice));
                 }
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
             }
         });
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.label(
             RichText::new("System follows whatever the operating system is set to.")
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_tertiary),
+                .font(theme.font(TextRole::Caption))
+                .color(theme.palette.text_3),
         );
     });
 }
@@ -79,21 +80,21 @@ fn releases(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
             actions.push(Action::SetOffline(offline));
         }
 
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         widgets::separator(ui, theme);
 
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(
                     RichText::new("Cached release feeds")
-                        .font(theme.text.label.clone())
-                        .color(theme.palette.text_primary),
+                        .font(theme.strong(TextRole::Label))
+                        .color(theme.palette.text),
                 );
                 ui.add_space(2.0);
                 ui.label(
                     RichText::new(format!("{} response(s) held locally.", world.cache_entries))
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
+                        .font(theme.font(TextRole::Caption))
+                        .color(theme.palette.text_2),
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -125,23 +126,23 @@ fn storage(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Ac
         );
 
         widgets::field(ui, theme, "Your catalog entries", &world.user_catalog, true);
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.label(
             RichText::new(if world.user_catalog_exists {
                 "This file exists and is merged over the built-in catalog."
             } else {
                 "This file does not exist yet; the launcher is using only what it ships with."
             })
-            .font(theme.text.small.clone())
-            .color(theme.palette.text_secondary),
+            .font(theme.font(TextRole::Caption))
+            .color(theme.palette.text_2),
         );
 
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         widgets::separator(ui, theme);
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
 
         widgets::overline(ui, theme, "Installing");
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.label(
             RichText::new(
                 "Not switched on in this build. The plan puts programs in one per-user suite \
@@ -149,10 +150,10 @@ fn storage(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Ac
                  application keeps its own data where it already does: .vn-finance, .vn-ranger, \
                  and so on. The launcher will never delete an application's data folder.",
             )
-            .font(theme.text.small.clone())
-            .color(theme.palette.text_secondary),
+            .font(theme.font(TextRole::Caption))
+            .color(theme.palette.text_2),
         );
-        ui.add_space(SPACE_MD);
+        ui.add_space(theme.spacing.md);
         if widgets::button(
             ui,
             theme,
@@ -172,32 +173,32 @@ fn storage(ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Ac
 fn segmented(ui: &mut egui::Ui, theme: &Theme, selected: bool, label: &str) -> bool {
     let galley = ui.painter().layout_no_wrap(
         label.to_owned(),
-        theme.text.label.clone(),
-        theme.palette.text_primary,
+        theme.strong(TextRole::Label),
+        theme.palette.text,
     );
-    let size = vec2(galley.size().x + SPACE_LG * 2.0, 32.0);
+    let size = vec2(galley.size().x + theme.spacing.lg * 2.0, 32.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
 
     if ui.is_rect_visible(rect) {
         let (fill, stroke, foreground) = if selected {
-            (theme.palette.accent, Stroke::NONE, theme.palette.on_accent)
+            (theme.palette.accent, Stroke::NONE, theme.palette.accent_fg)
         } else if response.hovered() {
             (
-                theme.palette.bg_hover,
-                Stroke::new(1.0, theme.palette.border_strong),
-                theme.palette.text_primary,
+                theme.palette.surface_3,
+                Stroke::new(1.0, theme.palette.border_2),
+                theme.palette.text,
             )
         } else {
             (
-                theme.palette.bg_elevated,
-                Stroke::new(1.0, theme.palette.border_subtle),
-                theme.palette.text_secondary,
+                theme.palette.surface_2,
+                Stroke::new(1.0, theme.palette.border),
+                theme.palette.text_2,
             )
         };
         let painter = ui.painter();
         painter.rect(
             rect,
-            CornerRadius::same(RADIUS_MD),
+            theme.radii.corner_medium(),
             fill,
             stroke,
             StrokeKind::Inside,

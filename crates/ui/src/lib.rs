@@ -35,15 +35,16 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod icons;
+pub mod layout;
+pub mod look;
 pub mod model;
-pub mod theme;
 pub mod views;
 pub mod widgets;
 
 pub use app::Ui;
+pub use look::{BRAND, ThemeChoice};
 pub use model::{Action, AppCard, LauncherUpdate, LibraryView, Notice, ProbeReport, Tab, Tone, World};
-pub use theme::{Theme, ThemeChoice};
+pub use vn_ui::theme::Theme;
 pub use vnl_core::LAUNCHER_REPO;
 
 /// The size the window opens at.

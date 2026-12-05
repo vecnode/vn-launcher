@@ -10,11 +10,12 @@ use vn_core::time;
 use vnl_core::status::AppStatus;
 
 use crate::app::{Ui as State, now_unix};
-use crate::icons::Icon;
+use crate::layout::CARD_PADDING;
 use crate::model::{Action, AppCard, World, describe, explain};
-use crate::theme::{SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
 use crate::views::{self, Primary};
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// Draw the detail page for the selected app.
 pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, actions: &mut Vec<Action>) {
@@ -38,16 +39,16 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
         actions.push(Action::Back);
     }
 
-    ui.add_space(SPACE_LG);
+    ui.add_space(theme.spacing.lg);
     header(ui, theme, card);
-    ui.add_space(SPACE_LG);
+    ui.add_space(theme.spacing.lg);
     action_row(ui, theme, card, state, actions);
-    ui.add_space(SPACE_XL);
+    ui.add_space(theme.spacing.xl);
 
     status_card(ui, theme, card);
-    ui.add_space(SPACE_LG);
+    ui.add_space(theme.spacing.lg);
     facts_card(ui, theme, card, world);
-    ui.add_space(SPACE_LG);
+    ui.add_space(theme.spacing.lg);
 
     // A let-chain rather than nested `if let`s: both conditions are needed together,
     // and the notes only make sense attached to the release that carries them.
@@ -55,12 +56,12 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, world: &World, state: &mut State, 
         && let Some(notes) = &release.notes
     {
         notes_card(ui, theme, release, notes, actions);
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
     }
 
     if !card.detection_checked.is_empty() {
         searched_card(ui, theme, card);
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
     }
 
     pending_card(ui, theme, card, actions);
@@ -71,18 +72,18 @@ fn header(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
     ui.horizontal(|ui| {
         let colour = Color32::from_rgb(card.entry.color.r, card.entry.color.g, card.entry.color.b);
         widgets::brand_tile(ui, 56.0, colour, &card.entry.monogram());
-        ui.add_space(SPACE_LG);
+        ui.add_space(theme.spacing.lg);
         ui.vertical(|ui| {
             ui.label(
                 RichText::new(&card.entry.name)
-                    .font(theme.text.display.clone())
-                    .color(theme.palette.text_primary),
+                    .font(theme.strong(TextRole::Display))
+                    .color(theme.palette.text),
             );
-            ui.add_space(SPACE_XS);
+            ui.add_space(theme.spacing.xs);
             ui.label(
                 RichText::new(&card.entry.tagline)
-                    .font(theme.text.body.clone())
-                    .color(theme.palette.text_secondary),
+                    .font(theme.font(TextRole::Body))
+                    .color(theme.palette.text_2),
             );
         });
     });
@@ -140,21 +141,21 @@ fn status_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
         ui.horizontal(|ui| {
             widgets::badge(ui, theme, label, tone);
             if let Some(version) = card.shown_version() {
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 ui.label(
                     RichText::new(version)
-                        .font(theme.text.mono.clone())
-                        .color(theme.palette.text_tertiary),
+                        .font(theme.font(TextRole::Mono))
+                        .color(theme.palette.text_3),
                 );
             }
         });
         let explanation = explain(card);
         if !explanation.is_empty() {
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
             ui.label(
                 RichText::new(explanation)
-                    .font(theme.text.body.clone())
-                    .color(theme.palette.text_secondary),
+                    .font(theme.font(TextRole::Body))
+                    .color(theme.palette.text_2),
             );
         }
 
@@ -164,19 +165,19 @@ fn status_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
                 .as_deref()
                 .and_then(|text| time::parse_iso(text).map(|parts| parts.to_unix()))
             {
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 ui.label(
                     RichText::new(format!(
                         "Published {} · {}",
                         time::date_unix(published),
                         time::Age::between(now_unix(), published)
                     ))
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_tertiary),
+                    .font(theme.font(TextRole::Caption))
+                    .color(theme.palette.text_3),
                 );
             }
             if release.prerelease {
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 widgets::icon_label(
                     ui,
                     theme,
@@ -193,7 +194,7 @@ fn status_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
 fn facts_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, world: &World) {
     widgets::card(ui, theme, |ui| {
         widgets::overline(ui, theme, "Details");
-        ui.add_space(SPACE_MD);
+        ui.add_space(theme.spacing.md);
 
         fact(ui, theme, "Repository", &card.entry.repo.slug(), true);
 
@@ -274,7 +275,7 @@ fn facts_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, world: &World) {
 /// time and made the page unreadable.
 fn fact(ui: &mut egui::Ui, theme: &Theme, label: &str, value: &str, mono: bool) {
     widgets::field(ui, theme, label, value, mono);
-    ui.add_space(SPACE_MD);
+    ui.add_space(theme.spacing.md);
 }
 /// The release notes, kept as plain text.
 fn notes_card(
@@ -286,18 +287,18 @@ fn notes_card(
 ) {
     widgets::card(ui, theme, |ui| {
         widgets::overline(ui, theme, &format!("Release notes · {}", release.tag));
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         egui::ScrollArea::vertical()
             .max_height(260.0)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.label(
                     RichText::new(notes)
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
+                        .font(theme.font(TextRole::Caption))
+                        .color(theme.palette.text_2),
                 );
             });
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         if widgets::button(
             ui,
             theme,
@@ -318,16 +319,16 @@ fn notes_card(
 fn searched_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
     widgets::card(ui, theme, |ui| {
         widgets::overline(ui, theme, "Looked for it in");
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         for location in &card.detection_checked {
             ui.label(
                 RichText::new(location)
-                    .font(theme.text.mono.clone())
-                    .color(theme.palette.text_tertiary),
+                    .font(theme.font(TextRole::Mono))
+                    .color(theme.palette.text_3),
             );
         }
         if matches!(card.status, AppStatus::Found { .. }) {
-            ui.add_space(SPACE_SM);
+            ui.add_space(theme.spacing.sm);
             widgets::icon_label(
                 ui,
                 theme,
@@ -347,13 +348,13 @@ fn pending_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut 
     ) {
         return;
     }
-    let stroke = Stroke::new(1.0, theme.palette.border_subtle);
-    let width = (ui.available_width() - 2.0 * widgets::CARD_PADDING).max(160.0);
+    let stroke = Stroke::new(1.0, theme.palette.border);
+    let width = (ui.available_width() - 2.0 * CARD_PADDING).max(160.0);
     let frame = egui::Frame::new()
-        .fill(theme.palette.bg_panel)
+        .fill(theme.palette.surface)
         .stroke(stroke)
-        .corner_radius(egui::CornerRadius::same(crate::theme::RADIUS_MD))
-        .inner_margin(Margin::same(SPACE_LG as i8));
+        .corner_radius(egui::CornerRadius::same(theme.radii.medium))
+        .inner_margin(Margin::same(theme.spacing.lg as i8));
     frame.show(ui, |ui| {
         ui.set_width(width);
         widgets::icon_label(
@@ -363,7 +364,7 @@ fn pending_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut 
             "Downloading and unpacking is not switched on yet",
             crate::model::Tone::Info,
         );
-        ui.add_space(SPACE_SM);
+        ui.add_space(theme.spacing.sm);
         ui.label(
             RichText::new(
                 "The launcher can already read every repository's releases and work out which \
@@ -371,10 +372,10 @@ fn pending_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard, actions: &mut 
                  arrive together — the plan is written down, and it waits on each repository \
                  publishing releases the same way.",
             )
-            .font(theme.text.small.clone())
-            .color(theme.palette.text_secondary),
+            .font(theme.font(TextRole::Caption))
+            .color(theme.palette.text_2),
         );
-        ui.add_space(SPACE_MD);
+        ui.add_space(theme.spacing.md);
         ui.horizontal(|ui| {
             if widgets::button(
                 ui,
