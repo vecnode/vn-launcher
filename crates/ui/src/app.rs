@@ -215,12 +215,9 @@ impl Ui {
                 } else if let Some(at) = world.checked_at {
                     ui.add_space(SPACE_MD);
                     ui.label(
-                        RichText::new(format!(
-                            "Checked {}",
-                            vnl_core::time::describe_age(at, now_unix())
-                        ))
-                        .font(theme.text.small.clone())
-                        .color(palette.text_tertiary),
+                        RichText::new(format!("Checked {}", vn_core::time::Age::between(now_unix(), at)))
+                            .font(theme.text.small.clone())
+                            .color(palette.text_tertiary),
                     );
                 }
 
