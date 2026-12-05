@@ -23,5 +23,4 @@ vn-shell = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "persistence", "links"] }
 egui = { workspace = true }
 log = { workspace = true }
-env_logger = { workspace = true }
 serde = { workspace = true }

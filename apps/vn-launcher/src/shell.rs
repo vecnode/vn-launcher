@@ -69,6 +69,14 @@ impl Shell {
             }
         };
 
+        // Before the worker or the window: the suite's logger writes one file under the
+        // data folder, honours RUST_LOG's per-module directives, and rotates it.
+        let _ = vn_platform::log::init(
+            "vn-launcher",
+            paths.log_dir(),
+            if cfg!(debug_assertions) { "info" } else { "warn" },
+        );
+
         let catalog = load_catalog(&paths, &mut startup_notices);
         let target = Target::current();
         let mut world = build_world(&catalog, &paths, target, &settings);

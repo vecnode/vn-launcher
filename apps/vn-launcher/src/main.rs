@@ -53,8 +53,6 @@ const LOGO_RGBA: &[u8] = include_bytes!("../../../assets/logo/vn-launcher-app.rg
 const LOGO_SIZE: u32 = 64;
 
 fn main() -> eframe::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("vn-launcher")

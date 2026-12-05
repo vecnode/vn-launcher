@@ -68,6 +68,12 @@ impl Paths {
         &self.inner.data_dir
     }
 
+    /// The log directory the suite's logger writes to.
+    #[must_use]
+    pub fn log_dir(&self) -> &Path {
+        &self.inner.log_dir
+    }
+
     /// The user's catalog file.
     #[must_use]
     pub fn user_catalog(&self) -> PathBuf {
