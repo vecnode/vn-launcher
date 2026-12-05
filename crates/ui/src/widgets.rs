@@ -104,23 +104,8 @@ pub fn brand_tile(ui: &mut Ui, size: f32, colour: Color32, monogram: &str) -> Re
 /// Black or white, whichever reads better on `background`.
 #[must_use]
 pub fn readable_ink(background: Color32) -> Color32 {
-    let linear = |channel: u8| {
-        let value = f32::from(channel) / 255.0;
-        if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let luminance =
-        0.2126 * linear(background.r()) + 0.7152 * linear(background.g()) + 0.0722 * linear(background.b());
-    let against_white = 1.05 / (luminance + 0.05);
-    let against_black = (luminance + 0.05) / 0.05;
-    if against_black >= against_white {
-        Color32::from_rgb(0x0b, 0x0d, 0x10)
-    } else {
-        Color32::from_rgb(0xff, 0xff, 0xff)
-    }
+    let ink = vn_core::color::Rgb::new(background.r(), background.g(), background.b()).ink();
+    Color32::from_rgb(ink.r, ink.g, ink.b)
 }
 
 /// A button, drawn to the launcher's own spec.
