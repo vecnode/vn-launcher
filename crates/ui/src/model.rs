@@ -566,3 +566,25 @@ pub fn explain(card: &AppCard) -> String {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vn_ui::screen::Screen;
+
+    #[test]
+    fn every_tab_round_trips_through_its_slug() {
+        for tab in Tab::ALL {
+            assert_eq!(Tab::from_slug(tab.slug()), Some(tab), "{:?}", tab);
+        }
+    }
+
+    #[test]
+    fn the_rail_groups_cover_every_page() {
+        for tab in Tab::ALL {
+            assert!(!tab.group().is_empty(), "{:?}", tab);
+            assert!(!tab.label().is_empty(), "{:?}", tab);
+            assert!(!tab.subtitle().is_empty(), "{:?}", tab);
+        }
+    }
+}
