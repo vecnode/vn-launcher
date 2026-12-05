@@ -112,49 +112,7 @@ pub fn detect(spec: &DetectSpec, app_dir: &Path) -> Detection {
 /// untrusted-search-path mistake, and it costs one comparison to avoid.
 #[must_use]
 pub fn find_on_path(command: &str) -> Option<PathBuf> {
-    if command.trim().is_empty() {
-        return None;
-    }
-    let path = std::env::var_os("PATH")?;
-    for directory in std::env::split_paths(&path) {
-        if directory.as_os_str().is_empty() || !directory.is_absolute() {
-            continue;
-        }
-        for candidate in candidates(&directory, command) {
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-/// The file names to try inside one `PATH` directory.
-///
-/// Split by target rather than conditionally mutating one vector. An `#[cfg]` on an
-/// `if` statement compiles the mutation away on every other platform, which leaves
-/// the binding unused there — and CI denies warnings, so that is not a style nit but
-/// a build failure on Linux and macOS that a Windows machine cannot reproduce. Two
-/// self-contained bodies make what compiles on a platform the whole of what is there.
-#[cfg(windows)]
-fn candidates(directory: &Path, command: &str) -> Vec<PathBuf> {
-    let mut out = vec![directory.join(command)];
-
-    // `PATHEXT` is how Windows decides that `vn` may mean `vn.exe`.
-    if Path::new(command).extension().is_none() {
-        let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
-        for extension in extensions.split(';').filter(|e| !e.trim().is_empty()) {
-            out.push(directory.join(format!("{command}{}", extension.trim().to_lowercase())));
-        }
-    }
-
-    out
-}
-
-/// Everywhere else a command is exactly its own name.
-#[cfg(not(windows))]
-fn candidates(directory: &Path, command: &str) -> Vec<PathBuf> {
-    vec![directory.join(command)]
+    vn_platform::detect::find(command)
 }
 
 #[cfg(test)]
@@ -216,33 +174,6 @@ mod tests {
             detect(&spec, temp.path()).to_install_state(),
             InstallState::Absent
         );
-    }
-
-    #[test]
-    fn a_command_is_resolved_against_a_path_we_control() {
-        let temp = tempfile::tempdir().unwrap();
-        let binary = temp.path().join(if cfg!(windows) {
-            "vnl-probe.exe"
-        } else {
-            "vnl-probe"
-        });
-        std::fs::write(&binary, b"x").unwrap();
-
-        // `find_on_path` reads the real environment, so this asserts on the
-        // candidate-naming rule rather than mutating process-wide state.
-        let named = candidates(temp.path(), "vnl-probe");
-        assert!(named.contains(&temp.path().join("vnl-probe")));
-        // `cfg!` rather than `#[cfg]`: an attribute on a statement deletes it on every
-        // other platform, which is the shape that broke the build on Linux and macOS.
-        // A condition is compiled everywhere and simply not taken.
-        if cfg!(windows) {
-            assert!(
-                named
-                    .iter()
-                    .any(|path| path.to_string_lossy().ends_with("vnl-probe.exe")),
-                "PATHEXT candidates must be tried on Windows"
-            );
-        }
     }
 
     #[test]
