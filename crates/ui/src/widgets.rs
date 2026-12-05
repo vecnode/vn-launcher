@@ -12,7 +12,7 @@ use egui::{
 
 use crate::icons::{self, Icon};
 use crate::model::{Notice, Tone};
-use crate::theme::{RADIUS_MD, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
+use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
 
 /// How prominent a button is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,24 +59,19 @@ pub fn tone_colors(theme: &Theme, tone: Tone) -> (Color32, Color32) {
 }
 
 /// A rounded pill of small upper-case text: a status.
-pub fn badge(ui: &mut Ui, theme: &Theme, text: &str, tone: Tone) -> Response {
-    let (foreground, background) = tone_colors(theme, tone);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_uppercase(), theme.text.micro.clone(), foreground);
-    let size = vec2(galley.size().x + SPACE_SM * 2.0, 20.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+pub fn badge(ui: &mut Ui, _theme: &Theme, text: &str, tone: Tone) {
+    vn_ui::widgets::badge(ui, text, core_tone(tone));
+}
 
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        painter.rect_filled(rect, RADIUS_SM, background);
-        painter.galley(
-            pos2(rect.left() + SPACE_SM, rect.center().y - galley.size().y / 2.0),
-            galley,
-            foreground,
-        );
+/// The launcher's status vocabulary as the kit's.
+fn core_tone(tone: Tone) -> vn_ui::widgets::Tone {
+    match tone {
+        Tone::Neutral => vn_ui::widgets::Tone::Slate,
+        Tone::Accent | Tone::Info => vn_ui::widgets::Tone::Accent,
+        Tone::Success => vn_ui::widgets::Tone::Ok,
+        Tone::Warning => vn_ui::widgets::Tone::Warn,
+        Tone::Danger => vn_ui::widgets::Tone::Danger,
     }
-    response
 }
 
 /// A monogram tile in an app's brand colour.
@@ -373,11 +368,7 @@ pub fn icon_toggle(
 
 /// A small upper-case label above a group.
 pub fn overline(ui: &mut Ui, theme: &Theme, text: &str) {
-    ui.label(
-        RichText::new(text.to_uppercase())
-            .font(theme.text.micro.clone())
-            .color(theme.palette.text_tertiary),
-    );
+    micro_label(ui, theme, text, theme.palette.text_tertiary);
 }
 
 /// A rail group's heading: small, upper-case, and quieter than anything it names.
