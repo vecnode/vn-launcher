@@ -272,6 +272,8 @@ pub enum Tab {
     Library,
     /// The apps with something to do.
     Updates,
+    /// The application's own log, live.
+    Log,
     /// Add a repository.
     Discover,
     /// Preferences.
@@ -282,9 +284,10 @@ pub enum Tab {
 
 impl Tab {
     /// Every destination, in rail order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Library,
         Self::Updates,
+        Self::Log,
         Self::Discover,
         Self::Settings,
         Self::About,
@@ -296,6 +299,7 @@ impl Tab {
         match self {
             Self::Library => "Library",
             Self::Updates => "Updates",
+            Self::Log => "Log",
             Self::Discover => "Add repository",
             Self::Settings => "Settings",
             Self::About => "About",
@@ -311,6 +315,7 @@ impl Tab {
         match self {
             Self::Library => "Every repository the launcher tracks, and what each one publishes.",
             Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Log => "What the application wrote, live and filtered by module.",
             Self::Discover => "Point the launcher at a public GitHub repository.",
             Self::Settings => "How the launcher behaves, and where it keeps things.",
             Self::About => "What this application is, and what it does not do.",
@@ -322,6 +327,7 @@ impl Tab {
     pub fn group(self) -> &'static str {
         match self {
             Self::Library | Self::Updates => "Library",
+            Self::Log => "Runtime",
             Self::Discover => "Repositories",
             Self::Settings | Self::About => "Application",
         }
@@ -333,9 +339,91 @@ impl Tab {
         match self {
             Self::Library => Icon::Package,
             Self::Updates => Icon::Refresh,
+            Self::Log => Icon::Info,
             Self::Discover => Icon::Plus,
             Self::Settings => Icon::Sliders,
             Self::About => Icon::Info,
+        }
+    }
+
+    /// The stable, untranslated identifier the shell persists.
+    #[must_use]
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Library => "library",
+            Self::Updates => "updates",
+            Self::Log => "log",
+            Self::Discover => "discover",
+            Self::Settings => "settings",
+            Self::About => "about",
+        }
+    }
+}
+
+/// The rail, as `vn-shell` sees it.
+///
+/// `vn-ui` owns the trait (0.2.3), so the launcher can implement it for its own enum.
+/// The icon is the kit's; the launcher's own `Icon` stays for the views until they move.
+impl vn_ui::screen::Screen for Tab {
+    const ALL: &'static [Self] = &[
+        Self::Library,
+        Self::Updates,
+        Self::Log,
+        Self::Discover,
+        Self::Settings,
+        Self::About,
+    ];
+
+    fn slug(self) -> &'static str {
+        match self {
+            Self::Library => "library",
+            Self::Updates => "updates",
+            Self::Log => "log",
+            Self::Discover => "discover",
+            Self::Settings => "settings",
+            Self::About => "about",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Library => "Library",
+            Self::Updates => "Updates",
+            Self::Log => "Log",
+            Self::Discover => "Add repository",
+            Self::Settings => "Settings",
+            Self::About => "About",
+        }
+    }
+
+    fn subtitle(self) -> &'static str {
+        match self {
+            Self::Library => "Every repository the launcher tracks, and what each one publishes.",
+            Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Log => "What the application wrote, live and filtered by module.",
+            Self::Discover => "Point the launcher at a public GitHub repository.",
+            Self::Settings => "How the launcher behaves, and where it keeps things.",
+            Self::About => "What this application is, and what it does not do.",
+        }
+    }
+
+    fn group(self) -> &'static str {
+        match self {
+            Self::Library | Self::Updates => "Library",
+            Self::Log => "Runtime",
+            Self::Discover => "Repositories",
+            Self::Settings | Self::About => "Application",
+        }
+    }
+
+    fn icon(self) -> vn_ui::icons::Icon {
+        match self {
+            Self::Library => vn_ui::icons::Icon::Apps,
+            Self::Updates => vn_ui::icons::Icon::Download,
+            Self::Log => vn_ui::icons::Icon::Activity,
+            Self::Discover => vn_ui::icons::Icon::External,
+            Self::Settings => vn_ui::icons::Icon::Sliders,
+            Self::About => vn_ui::icons::Icon::Info,
         }
     }
 }
@@ -490,5 +578,27 @@ pub fn explain(card: &AppCard) -> String {
             "Installed as `{installed}`, which is not a version this launcher can compare with \
              `{latest}`. It will not claim an update either way."
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vn_ui::screen::Screen;
+
+    #[test]
+    fn every_tab_round_trips_through_its_slug() {
+        for tab in Tab::ALL {
+            assert_eq!(Tab::from_slug(tab.slug()), Some(tab), "{:?}", tab);
+        }
+    }
+
+    #[test]
+    fn the_rail_groups_cover_every_page() {
+        for tab in Tab::ALL {
+            assert!(!tab.group().is_empty(), "{:?}", tab);
+            assert!(!tab.label().is_empty(), "{:?}", tab);
+            assert!(!tab.subtitle().is_empty(), "{:?}", tab);
+        }
     }
 }

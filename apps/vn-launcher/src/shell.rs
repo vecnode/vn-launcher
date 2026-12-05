@@ -7,6 +7,10 @@
 //! literal `World` and the pure core be tested against literals of its own.
 
 use eframe::Storage;
+use vn_shell::chrome::{Chrome, ShellEvent, View};
+use vn_shell::logs::Logs;
+use vn_shell::meta::AppMeta;
+use vn_shell::prefs::WindowPrefs;
 use vnl_core::catalog::{AppEntry, Catalog};
 use vnl_core::status::{self, AppStatus, Availability, InstallState};
 use vnl_core::{Os, Repo, Target};
@@ -17,8 +21,11 @@ use crate::settings::Settings;
 use crate::worker::{Request, Response, Worker, now_unix};
 
 /// The application.
-#[derive(Debug)]
 pub(crate) struct Shell {
+    /// The suite's chrome: top bar, rail, page header and the theme switch.
+    chrome: Option<Chrome>,
+    /// The live log view over the logger installed in `new`.
+    logs: Logs,
     ui: vnl_ui::Ui,
     world: World,
     worker: Worker,
@@ -32,13 +39,22 @@ pub(crate) struct Shell {
     worker_dead: bool,
 }
 
+/// What the shell needs to know about this application.
+fn meta() -> AppMeta {
+    AppMeta {
+        brand: vnl_ui::theme::BRAND,
+        app_id: "vn-launcher",
+        version: vnl_core::VERSION,
+    }
+}
+
 impl Shell {
     /// Build the application and start the first check.
     pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
         // Before anything is drawn. `Context::set_fonts` only takes effect at the
         // start of the next pass, and the launcher's own named families — medium,
         // semibold, bold — are used by the very first frame's text.
-        vnl_ui::fonts::install(&cc.egui_ctx);
+        vn_ui::fonts::install(&cc.egui_ctx);
 
         let settings = Settings::load(cc.storage);
         let mut startup_notices = Vec::new();
@@ -55,6 +71,16 @@ impl Shell {
                 Paths::under(std::env::temp_dir())
             }
         };
+
+        // Before the worker or the window: the suite's logger writes one file under the
+        // data folder, honours RUST_LOG's per-module directives, and rotates it.
+        let log = vn_platform::log::init(
+            "vn-launcher",
+            paths.log_dir(),
+            if cfg!(debug_assertions) { "info" } else { "warn" },
+        )
+        .ok();
+        log::info!(target: "vn_launcher", "vn-launcher {} starting", vnl_core::VERSION);
 
         let catalog = load_catalog(&paths, &mut startup_notices);
         let target = Target::current();
@@ -82,6 +108,8 @@ impl Shell {
         let ui = vnl_ui::Ui::new(settings.theme, settings.prerelease, settings.library_view);
 
         Self {
+            chrome: None,
+            logs: Logs::new(log),
             ui,
             world,
             worker,
@@ -477,9 +505,48 @@ impl eframe::App for Shell {
         self.pump();
         self.sync_settings();
 
-        for action in self.ui.show(ui, &self.world) {
+        if self.chrome.is_none() {
+            let prefs = WindowPrefs {
+                screen: self.ui.tab.slug().to_owned(),
+                dark: self.ui.is_dark(ui.ctx()),
+            };
+            self.chrome = Some(Chrome::new(meta(), self.ui.tab, &prefs));
+        }
+        let Some(mut chrome) = self.chrome.take() else {
+            return;
+        };
+        let badges = |tab: Tab| match tab {
+            Tab::Library => Some(self.world.apps.len()).filter(|count| *count > 0),
+            Tab::Updates => Some(self.world.attention_count()).filter(|count| *count > 0),
+            Tab::Log | Tab::Discover | Tab::Settings | Tab::About => None,
+        };
+        let view = View::<Tab> {
+            badges: Some(&badges),
+            busy: self.world.busy,
+            ..Default::default()
+        };
+
+        let output = chrome.show(ui, &view, &mut |ui, tab| {
+            self.ui.tab = tab;
+            if tab == Tab::Log {
+                self.logs.show(ui);
+                Vec::new()
+            } else {
+                self.ui.page(ui, &self.world)
+            }
+        });
+
+        for event in output.events {
+            match event {
+                ShellEvent::SetScreen(tab) => self.ui.tab = tab,
+                ShellEvent::SetDark(dark) => self.ui.set_dark(dark),
+                ShellEvent::DismissNotice => {}
+            }
+        }
+        for action in output.actions {
             self.handle(action);
         }
+        self.chrome = Some(chrome);
 
         // The worker answers at unpredictable moments; ask for a frame soon enough
         // that a card does not sit on "Checking…" until the next input event.

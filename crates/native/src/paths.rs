@@ -1,13 +1,13 @@
 //! Where the launcher keeps its files.
 //!
-//! One place decides this, so the config file, the feed cache and the install root
-//! can never disagree about where "here" is:
+//! The policy is `vn_platform::Paths::for_app`: the per-user folders, the writability
+//! probe and the fallback note are the suite's. What stays here is what a *launcher*
+//! derives from them — the user catalog, the feed cache and the install root — and the
+//! one-time migration from the layout the browser-era launcher used.
 //!
-//! | What | Windows | macOS | Linux |
-//! |---|---|---|---|
-//! | config | `%APPDATA%\vn-launcher` | `~/Library/Application Support/vn-launcher` | `~/.config/vn-launcher` |
-//! | cache | `%LOCALAPPDATA%\vn-launcher\cache` | `~/Library/Caches/vn-launcher` | `~/.cache/vn-launcher` |
-//! | data | `%LOCALAPPDATA%\vn-launcher\data` | `~/Library/Application Support/vn-launcher` | `~/.local/share/vn-launcher` |
+//! The migration is deliberately small: copy `apps.toml` once if the new location does
+//! not have one and the old one does. Installed apps are not moved; the install root is
+//! derived from the data folder and the pull request says so.
 
 use std::path::{Path, PathBuf};
 
@@ -22,12 +22,10 @@ pub const USER_CATALOG_FILE: &str = "apps.toml";
 /// The cached release feeds.
 const FEED_CACHE_FILE: &str = "feeds.json";
 
-/// The launcher's own directories.
+/// The launcher's own directories, derived from the suite's path policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
-    config_dir: PathBuf,
-    cache_dir: PathBuf,
-    data_dir: PathBuf,
+    inner: vn_platform::paths::Paths,
 }
 
 impl Paths {
@@ -37,64 +35,64 @@ impl Paths {
     /// Returns [`Error::NoConfigDir`] when the operating system reports no home or
     /// application-data directory, which happens only in unusual service contexts.
     pub fn discover() -> Result<Self> {
-        let config_dir = dirs::config_dir().ok_or(Error::NoConfigDir)?.join(APP_DIR);
-        let cache_dir = dirs::cache_dir().ok_or(Error::NoConfigDir)?.join(APP_DIR);
-        let data_dir = dirs::data_dir().ok_or(Error::NoConfigDir)?.join(APP_DIR);
-        Ok(Self {
-            config_dir,
-            cache_dir,
-            data_dir,
-        })
+        let inner =
+            vn_platform::paths::Paths::for_app(APP_DIR, "VN_LAUNCHER").map_err(|_| Error::NoConfigDir)?;
+        let paths = Self { inner };
+        paths.migrate_catalog();
+        Ok(paths)
     }
 
     /// Build a layout under an explicit root, for tests.
     #[must_use]
-    pub fn under(root: impl AsRef<Path>) -> Self {
-        let root = root.as_ref().join(APP_DIR);
+    pub fn under(root: impl Into<PathBuf>) -> Self {
         Self {
-            config_dir: root.clone(),
-            cache_dir: root.join("cache"),
-            data_dir: root.join("data"),
+            inner: vn_platform::paths::Paths::under(APP_DIR, root),
         }
     }
 
     /// The configuration directory.
     #[must_use]
     pub fn config_dir(&self) -> &Path {
-        &self.config_dir
+        &self.inner.config_dir
     }
 
     /// The cache directory.
     #[must_use]
     pub fn cache_dir(&self) -> &Path {
-        &self.cache_dir
+        &self.inner.cache_dir
     }
 
-    /// The data directory, which is where installed apps eventually live.
+    /// The data directory, which is where installed apps live.
     #[must_use]
     pub fn data_dir(&self) -> &Path {
-        &self.data_dir
+        &self.inner.data_dir
+    }
+
+    /// The log directory the suite's logger writes to.
+    #[must_use]
+    pub fn log_dir(&self) -> &Path {
+        &self.inner.log_dir
     }
 
     /// The user's catalog file.
     #[must_use]
     pub fn user_catalog(&self) -> PathBuf {
-        self.config_dir.join(USER_CATALOG_FILE)
+        self.config_dir().join(USER_CATALOG_FILE)
     }
 
     /// The cached release feeds.
     #[must_use]
     pub fn feed_cache(&self) -> PathBuf {
-        self.cache_dir.join(FEED_CACHE_FILE)
+        self.cache_dir().join(FEED_CACHE_FILE)
     }
 
-    /// Where apps will be installed, once installation exists.
+    /// Where apps are installed.
     #[must_use]
     pub fn install_root(&self) -> PathBuf {
-        self.data_dir.join("apps")
+        self.data_dir().join("apps")
     }
 
-    /// Where an individual app will be installed, once installation exists.
+    /// Where an individual app is installed.
     #[must_use]
     pub fn app_dir(&self, id: &str) -> PathBuf {
         self.install_root().join(id)
@@ -105,11 +103,32 @@ impl Paths {
     /// # Errors
     /// Returns [`Error::Io`] if a directory cannot be created.
     pub fn ensure_dirs(&self) -> Result<()> {
-        for directory in [&self.config_dir, &self.cache_dir, &self.data_dir] {
-            std::fs::create_dir_all(directory)
-                .map_err(|e| io_context(format!("could not create {}", directory.display()), e))?;
+        self.inner
+            .ensure()
+            .map_err(|error| io_context("could not create the launcher folders", error))
+    }
+
+    /// Copy the old catalog once, if the new layout does not have one yet.
+    fn migrate_catalog(&self) {
+        let Some(old) = dirs::config_dir().map(|dir| dir.join(APP_DIR).join(USER_CATALOG_FILE)) else {
+            return;
+        };
+        let new = self.user_catalog();
+        if new.exists() || !old.exists() {
+            return;
         }
-        Ok(())
+        if let Some(parent) = new.parent()
+            && std::fs::create_dir_all(parent).is_err()
+        {
+            return;
+        }
+        if std::fs::copy(&old, &new).is_ok() {
+            log::info!(
+                "migrated the user catalog from {} to {}",
+                old.display(),
+                new.display()
+            );
+        }
     }
 }
 
@@ -120,7 +139,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_explicit_root_keeps_everything_beneath_it() {
+    fn every_folder_is_below_the_root() {
         let paths = Paths::under("/tmp/example");
         assert!(paths.config_dir().starts_with("/tmp/example"));
         assert!(paths.cache_dir().starts_with("/tmp/example"));
@@ -131,14 +150,15 @@ mod tests {
     }
 
     #[test]
-    fn the_real_layout_is_populated_on_this_machine() {
+    fn the_real_layout_names_the_launcher() {
         let paths = Paths::discover().unwrap();
         assert!(paths.config_dir().ends_with("vn-launcher"));
-        assert!(paths.cache_dir().ends_with("vn-launcher"));
+        assert!(paths.cache_dir().to_string_lossy().contains("vn-launcher"));
+        assert!(paths.data_dir().ends_with("vn-launcher"));
     }
 
     #[test]
-    fn creating_the_directories_is_idempotent() {
+    fn ensuring_twice_is_not_an_error() {
         let temp = tempfile::tempdir().unwrap();
         let paths = Paths::under(temp.path());
         paths.ensure_dirs().unwrap();

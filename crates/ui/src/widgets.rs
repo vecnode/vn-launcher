@@ -10,10 +10,9 @@ use egui::{
     vec2,
 };
 
-use crate::fonts::Face;
 use crate::icons::{self, Icon};
 use crate::model::{Notice, Tone};
-use crate::theme::{RADIUS_MD, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
+use crate::theme::{RADIUS_MD, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
 
 /// How prominent a button is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,30 +30,13 @@ pub enum ButtonKind {
 /// The padding a card leaves between its edge and its contents.
 pub const CARD_PADDING: f32 = SPACE_LG;
 
-/// The surface a card is drawn on.
-pub fn card_frame(theme: &Theme) -> egui::Frame {
-    egui::Frame::new()
-        .fill(theme.palette.bg_elevated)
-        .stroke(Stroke::new(1.0, theme.palette.border_subtle))
-        .corner_radius(CornerRadius::same(RADIUS_MD))
-        .inner_margin(Margin::same(CARD_PADDING as i8))
-}
-
 /// Draw a card filling the width available to it, and run `add_contents` inside.
 ///
-/// The width handed to the contents is the available width *minus the card's own
-/// padding*. Telling the contents to be the full available width instead makes the
-/// card wider than the space it was given — which is what once squeezed the detail
-/// page's two-column grid into a sliver a few characters wide, because egui's `Grid`
-/// divides whatever width it is handed rather than asking for more.
-pub fn card<R>(ui: &mut Ui, theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
-    let width = (ui.available_width() - 2.0 * CARD_PADDING).max(160.0);
-    card_frame(theme)
-        .show(ui, |ui| {
-            ui.set_width(width);
-            add_contents(ui)
-        })
-        .inner
+/// The surface, the padding and the hairline are the kit's; the launcher's `theme`
+/// parameter stays until the last view is on `vn_ui::widgets`, because the call sites
+/// still pass it.
+pub fn card<R>(ui: &mut Ui, _theme: &Theme, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
+    vn_ui::widgets::card(ui, add_contents)
 }
 
 /// The foreground and background for a tone.
@@ -77,24 +59,19 @@ pub fn tone_colors(theme: &Theme, tone: Tone) -> (Color32, Color32) {
 }
 
 /// A rounded pill of small upper-case text: a status.
-pub fn badge(ui: &mut Ui, theme: &Theme, text: &str, tone: Tone) -> Response {
-    let (foreground, background) = tone_colors(theme, tone);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_uppercase(), theme.text.micro.clone(), foreground);
-    let size = vec2(galley.size().x + SPACE_SM * 2.0, 20.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+pub fn badge(ui: &mut Ui, _theme: &Theme, text: &str, tone: Tone) {
+    vn_ui::widgets::badge(ui, text, core_tone(tone));
+}
 
-    if ui.is_rect_visible(rect) {
-        let painter = ui.painter();
-        painter.rect_filled(rect, RADIUS_SM, background);
-        painter.galley(
-            pos2(rect.left() + SPACE_SM, rect.center().y - galley.size().y / 2.0),
-            galley,
-            foreground,
-        );
+/// The launcher's status vocabulary as the kit's.
+fn core_tone(tone: Tone) -> vn_ui::widgets::Tone {
+    match tone {
+        Tone::Neutral => vn_ui::widgets::Tone::Slate,
+        Tone::Accent | Tone::Info => vn_ui::widgets::Tone::Accent,
+        Tone::Success => vn_ui::widgets::Tone::Ok,
+        Tone::Warning => vn_ui::widgets::Tone::Warn,
+        Tone::Danger => vn_ui::widgets::Tone::Danger,
     }
-    response
 }
 
 /// A monogram tile in an app's brand colour.
@@ -109,7 +86,7 @@ pub fn brand_tile(ui: &mut Ui, size: f32, colour: Color32, monogram: &str) -> Re
     }
 
     let ink = readable_ink(colour);
-    let font = Face::SemiBold.at(size * 0.38);
+    let font = FontId::new(size * 0.38, vn_ui::fonts::semibold());
     let galley = ui.painter().layout_no_wrap(monogram.to_owned(), font, ink);
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(RADIUS_MD), colour);
@@ -127,23 +104,8 @@ pub fn brand_tile(ui: &mut Ui, size: f32, colour: Color32, monogram: &str) -> Re
 /// Black or white, whichever reads better on `background`.
 #[must_use]
 pub fn readable_ink(background: Color32) -> Color32 {
-    let linear = |channel: u8| {
-        let value = f32::from(channel) / 255.0;
-        if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let luminance =
-        0.2126 * linear(background.r()) + 0.7152 * linear(background.g()) + 0.0722 * linear(background.b());
-    let against_white = 1.05 / (luminance + 0.05);
-    let against_black = (luminance + 0.05) / 0.05;
-    if against_black >= against_white {
-        Color32::from_rgb(0x0b, 0x0d, 0x10)
-    } else {
-        Color32::from_rgb(0xff, 0xff, 0xff)
-    }
+    let ink = vn_core::color::Rgb::new(background.r(), background.g(), background.b()).ink();
+    Color32::from_rgb(ink.r, ink.g, ink.b)
 }
 
 /// A button, drawn to the launcher's own spec.
@@ -391,20 +353,12 @@ pub fn icon_toggle(
 
 /// A small upper-case label above a group.
 pub fn overline(ui: &mut Ui, theme: &Theme, text: &str) {
-    ui.label(
-        RichText::new(text.to_uppercase())
-            .font(theme.text.micro.clone())
-            .color(theme.palette.text_tertiary),
-    );
+    micro_label(ui, theme, text, theme.palette.text_tertiary);
 }
 
 /// A rail group's heading: small, upper-case, and quieter than anything it names.
-pub fn micro_label(ui: &mut Ui, theme: &Theme, text: &str, colour: Color32) {
-    ui.label(
-        RichText::new(text.to_uppercase())
-            .font(theme.text.micro.clone())
-            .color(colour),
-    );
+pub fn micro_label(ui: &mut Ui, _theme: &Theme, text: &str, colour: Color32) {
+    vn_ui::widgets::micro_label(ui, text, colour);
 }
 
 /// A text field for filtering a list, sized for the right-hand end of a page header.
@@ -419,22 +373,8 @@ pub fn search_field(ui: &mut Ui, theme: &Theme, text: &mut String, width: f32) -
 }
 
 /// A section heading with an optional explanation.
-pub fn section(ui: &mut Ui, theme: &Theme, title: &str, detail: Option<&str>) {
-    ui.add_space(SPACE_XS);
-    ui.label(
-        RichText::new(title)
-            .font(theme.text.heading.clone())
-            .color(theme.palette.text_primary),
-    );
-    if let Some(detail) = detail {
-        ui.add_space(SPACE_XS);
-        ui.label(
-            RichText::new(detail)
-                .font(theme.text.small.clone())
-                .color(theme.palette.text_secondary),
-        );
-    }
-    ui.add_space(SPACE_SM);
+pub fn section(ui: &mut Ui, _theme: &Theme, title: &str, detail: Option<&str>) {
+    vn_ui::widgets::section(ui, title, None, detail);
 }
 
 /// A label and its value, stacked.

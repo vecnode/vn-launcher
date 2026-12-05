@@ -16,8 +16,11 @@ workspace = true
 vnl-core = { workspace = true }
 vnl-native = { workspace = true }
 vnl-ui = { workspace = true }
+vn-core = { workspace = true }
+vn-platform = { workspace = true }
+vn-ui = { workspace = true }
+vn-shell = { workspace = true }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11", "persistence", "links"] }
 egui = { workspace = true }
 log = { workspace = true }
-env_logger = { workspace = true }
 serde = { workspace = true }

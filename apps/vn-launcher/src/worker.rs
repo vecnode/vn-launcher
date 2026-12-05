@@ -190,9 +190,7 @@ fn run(
                 });
             }
             Request::ClearCache => {
-                if let Err(error) = feed.cache_mut().clear() {
-                    log::warn!("could not clear the feed cache: {error}");
-                }
+                feed.cache_mut().clear();
                 let _ = responses.send(Response::CacheCleared {
                     remaining: feed.cache().len(),
                 });

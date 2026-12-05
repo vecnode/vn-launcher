@@ -6,8 +6,8 @@
 //! yet.
 
 use egui::{Color32, Margin, RichText, Stroke};
+use vn_core::time;
 use vnl_core::status::AppStatus;
-use vnl_core::time;
 
 use crate::app::{Ui as State, now_unix};
 use crate::icons::Icon;
@@ -159,13 +159,17 @@ fn status_card(ui: &mut egui::Ui, theme: &Theme, card: &AppCard) {
         }
 
         if let Some(release) = &card.release {
-            if let Some(published) = release.published_at.as_deref().and_then(time::parse_iso8601) {
+            if let Some(published) = release
+                .published_at
+                .as_deref()
+                .and_then(|text| time::parse_iso(text).map(|parts| parts.to_unix()))
+            {
                 ui.add_space(SPACE_SM);
                 ui.label(
                     RichText::new(format!(
                         "Published {} · {}",
-                        time::format_date(published),
-                        time::describe_age(published, now_unix())
+                        time::date_unix(published),
+                        time::Age::between(now_unix(), published)
                     ))
                     .font(theme.text.small.clone())
                     .color(theme.palette.text_tertiary),

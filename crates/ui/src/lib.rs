@@ -35,7 +35,6 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod fonts;
 pub mod icons;
 pub mod model;
 pub mod theme;

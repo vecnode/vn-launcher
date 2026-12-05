@@ -7,11 +7,11 @@
 
 use std::collections::BTreeMap;
 
+use crate::Color;
+use crate::Os;
 use crate::asset::is_known_extension;
-use crate::color::Color;
 use crate::error::{Error, Result};
 use crate::manifest::{AppFile, CatalogFile, DetectFile, InstallFile, LaunchFile, SCHEMA_VERSION};
-use crate::platform::Os;
 use crate::repo::Repo;
 
 /// The shipped catalog, compiled into the binary.
@@ -128,7 +128,7 @@ impl LaunchSpec {
         match os {
             Os::Windows => &self.windows,
             Os::MacOs => &self.macos,
-            Os::Linux | Os::Other => &self.linux,
+            Os::Linux => &self.linux,
         }
     }
 
@@ -722,8 +722,9 @@ mod tests {
                 let program = &argv[0];
                 assert!(
                     program.starts_with('{') || !program.contains(['/', '\\']),
-                    "{} launches `{program}` on {os}, which is not portable",
-                    entry.id
+                    "{} launches `{program}` on {}, which is not portable",
+                    entry.id,
+                    os.token()
                 );
             }
         }
@@ -735,7 +736,7 @@ mod tests {
         let mut colors: Vec<String> = catalog
             .entries()
             .iter()
-            .map(|entry| entry.color.to_hex())
+            .map(|entry| entry.color.to_string())
             .collect();
         colors.sort();
         colors.dedup();
@@ -759,7 +760,7 @@ mod tests {
         // Stems default to the id and the repository name.
         assert_eq!(entry.install.stems, ["my-tool"]);
         // Colour is derived, and is a real colour.
-        assert!(Color::parse(&entry.color.to_hex()).is_some());
+        assert!(Color::parse(&entry.color.to_string()).is_some());
     }
 
     #[test]

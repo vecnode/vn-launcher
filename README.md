@@ -86,7 +86,6 @@ xtask/                   cargo xtask ci | fmt | lint | test | version
 scripts/                 run.sh and run.bat for the source folder
 assets/
   catalog/apps.toml      the catalog that ships
-  fonts/                 Inter and JetBrains Mono, under the SIL OFL
 docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, PLAN, RELEASES
 ```
 
@@ -107,6 +106,6 @@ docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, PLAN, RELEASE
 vn-launcher is licensed **AGPL-3.0-only** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 The source of every published release is the tag it was built from, in this repository.
 
-The bundled typefaces are **Inter** and **JetBrains Mono**, both under the SIL Open
-Font License 1.1; their licence texts are in [`assets/fonts/`](assets/fonts) and they are
-not covered by the AGPL.
+The typefaces are **Inter** and **JetBrains Mono**, embedded by `vn-ui` from the core's
+`assets/fonts/`; both are under the SIL Open Font License 1.1 and are not covered by the
+AGPL. The launcher no longer carries its own copy.

@@ -28,26 +28,24 @@
 pub mod asset;
 pub mod catalog;
 pub mod checksum;
-pub mod color;
 pub mod error;
 pub mod manifest;
-pub mod platform;
 pub mod release;
 pub mod repo;
 pub mod status;
-pub mod time;
 pub mod version;
 
 pub use asset::{Asset, AssetChoice};
 pub use catalog::{AppEntry, AppKind, Catalog, InstallSpec, LaunchSpec};
-pub use color::Color;
 pub use error::{Error, Result};
 pub use manifest::SCHEMA_VERSION;
-pub use platform::{Arch, Os, Target};
 pub use release::Release;
 pub use repo::Repo;
 pub use status::{AppStatus, Availability, InstallState, ReleaseInfo};
 pub use version::Tag;
+/// An sRGB brand colour: the suite's `Rgb` under the name the launcher has always used.
+pub use vn_core::color::Rgb as Color;
+pub use vn_core::target::{Arch, Os, Target};
 
 /// The version of vn-launcher itself, from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
