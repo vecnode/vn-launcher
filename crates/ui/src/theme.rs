@@ -5,7 +5,7 @@
 //! view from drifting apart, and it is what makes adding a second theme a matter of
 //! supplying another palette rather than auditing every widget.
 
-use egui::{Color32, CornerRadius, FontId, Margin, Stroke, Vec2, vec2};
+use egui::{Color32, FontId};
 
 /// The 4-pixel spacing scale. Every margin and gap is one of these.
 pub const SPACE_XS: f32 = 4.0;
@@ -222,6 +222,15 @@ fn text_scale() -> Text {
     }
 }
 
+/// The launcher's whole visual identity, as the kit needs it.
+const BRAND: vn_ui::theme::Brand = vn_ui::theme::Brand {
+    name: "vn-launcher",
+    tagline: "One window for the personal applications.",
+    accent: vn_ui::theme::Accent::AZURE,
+    mark: vn_ui::theme::Mark::AZURE,
+    geometry: vn_ui::theme::Geometry::COMPACT,
+};
+
 /// The theme in force.
 #[derive(Debug, Clone)]
 pub struct Theme {
@@ -284,33 +293,12 @@ impl Theme {
     /// desktop's own light/dark switch cannot repaint a window that was asked to stay
     /// white — the same rule vn-finance and vn-ranger follow.
     pub fn apply(&self, ctx: &egui::Context) {
-        ctx.set_theme(if self.dark {
-            egui::Theme::Dark
-        } else {
-            egui::Theme::Light
-        });
-        let palette = self.palette;
-        let text = self.text.clone();
-        let dark = self.dark;
-
-        ctx.all_styles_mut(move |style| {
-            style.visuals = visuals(dark, palette);
-            style.text_styles = [
-                (egui::TextStyle::Heading, text.title.clone()),
-                (egui::TextStyle::Body, text.body.clone()),
-                (egui::TextStyle::Monospace, text.mono.clone()),
-                (egui::TextStyle::Button, text.label.clone()),
-                (egui::TextStyle::Small, text.small.clone()),
-            ]
-            .into();
-            style.spacing.item_spacing = vec2(SPACE_SM, SPACE_SM);
-            style.spacing.button_padding = vec2(SPACE_MD, 7.0);
-            style.spacing.menu_margin = Margin::same(6);
-            style.spacing.window_margin = Margin::same(SPACE_MD as i8);
-            style.spacing.interact_size = Vec2::new(0.0, 30.0);
-            style.spacing.scroll.bar_width = 10.0;
-            style.spacing.scroll.floating = true;
-        });
+        // The kit owns the visuals, the spacing and the text styles. The launcher only
+        // supplies its brand; the palette it reads is the same object, mapped by
+        // `Palette::from_core`, so a widget drawn with `&Theme` and one drawn with
+        // `vn_ui::widgets` cannot disagree about a colour.
+        vn_ui::theme::install(ctx, BRAND);
+        vn_ui::theme::apply(ctx, self.dark);
     }
 }
 
@@ -318,58 +306,4 @@ impl Theme {
 #[must_use]
 pub fn is_dark(ctx: &egui::Context) -> bool {
     matches!(ctx.theme(), egui::Theme::Dark)
-}
-
-/// Map the palette onto egui's own widget styling.
-fn visuals(dark: bool, palette: Palette) -> egui::Visuals {
-    let mut visuals = if dark {
-        egui::Visuals::dark()
-    } else {
-        egui::Visuals::light()
-    };
-
-    visuals.panel_fill = palette.bg_base;
-    visuals.window_fill = palette.bg_elevated;
-    visuals.extreme_bg_color = palette.bg_input;
-    visuals.faint_bg_color = palette.bg_panel;
-    visuals.override_text_color = Some(palette.text_primary);
-    visuals.hyperlink_color = palette.accent;
-    visuals.window_stroke = Stroke::new(1.0, palette.border_subtle);
-    visuals.window_corner_radius = CornerRadius::same(RADIUS_MD);
-    visuals.menu_corner_radius = CornerRadius::same(RADIUS_MD);
-    visuals.selection.bg_fill = Palette::tint(palette.accent, 70);
-    visuals.selection.stroke = Stroke::new(1.0, palette.accent);
-
-    let widgets = &mut visuals.widgets;
-    widgets.noninteractive.bg_fill = palette.bg_panel;
-    widgets.noninteractive.weak_bg_fill = palette.bg_panel;
-    widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border_subtle);
-    widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text_secondary);
-    widgets.noninteractive.corner_radius = CornerRadius::same(RADIUS_MD);
-
-    widgets.inactive.bg_fill = palette.bg_elevated;
-    widgets.inactive.weak_bg_fill = palette.bg_elevated;
-    widgets.inactive.bg_stroke = Stroke::new(1.0, palette.border_subtle);
-    widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text_primary);
-    widgets.inactive.corner_radius = CornerRadius::same(RADIUS_MD);
-
-    widgets.hovered.bg_fill = palette.bg_hover;
-    widgets.hovered.weak_bg_fill = palette.bg_hover;
-    widgets.hovered.bg_stroke = Stroke::new(1.0, palette.border_strong);
-    widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text_primary);
-    widgets.hovered.corner_radius = CornerRadius::same(RADIUS_MD);
-
-    widgets.active.bg_fill = palette.bg_active;
-    widgets.active.weak_bg_fill = palette.bg_active;
-    widgets.active.bg_stroke = Stroke::new(1.0, palette.accent);
-    widgets.active.fg_stroke = Stroke::new(1.0, palette.text_primary);
-    widgets.active.corner_radius = CornerRadius::same(RADIUS_MD);
-
-    widgets.open.bg_fill = palette.bg_hover;
-    widgets.open.weak_bg_fill = palette.bg_hover;
-    widgets.open.bg_stroke = Stroke::new(1.0, palette.border_strong);
-    widgets.open.fg_stroke = Stroke::new(1.0, palette.text_primary);
-    widgets.open.corner_radius = CornerRadius::same(RADIUS_MD);
-
-    visuals
 }
