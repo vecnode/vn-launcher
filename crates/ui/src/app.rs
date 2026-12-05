@@ -10,13 +10,14 @@
 //! body below that header and returns the actions it wants; the application joins the
 //! two because this crate must not depend on eframe.
 
-use egui::{CornerRadius, Margin, RichText, vec2};
+use egui::{Margin, RichText, vec2};
 
-use crate::icons::Icon;
+use crate::look::ThemeChoice;
 use crate::model::{Action, LibraryView, ProbeReport, Tab, World};
-use crate::theme::{RADIUS_LG, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme, ThemeChoice};
 use crate::views::{self};
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::{TextRole, Theme};
 
 /// The interface's own state.
 #[derive(Debug, Clone)]
@@ -77,9 +78,9 @@ impl Ui {
     /// drawn with a family that is not bound yet panics.
     fn sync_theme(&mut self, ctx: &egui::Context) -> Theme {
         let system_dark = !matches!(ctx.system_theme(), Some(egui::Theme::Light));
-        let theme = Theme::resolve(self.theme_choice, system_dark);
+        let theme = crate::look::theme(self.theme_choice, system_dark);
         if self.applied != Some((self.theme_choice, system_dark)) {
-            theme.apply(ctx);
+            crate::look::apply(ctx, self.theme_choice, system_dark);
             self.applied = Some((self.theme_choice, system_dark));
         }
         theme
@@ -89,7 +90,7 @@ impl Ui {
     #[must_use]
     pub fn is_dark(&self, ctx: &egui::Context) -> bool {
         let system = !matches!(ctx.system_theme(), Some(egui::Theme::Light));
-        Theme::resolve(self.theme_choice, system).dark
+        crate::look::theme(self.theme_choice, system).dark
     }
 
     /// Record a palette chosen in the shell's top bar.
@@ -166,10 +167,10 @@ impl Ui {
     ) {
         let mut open = self.confirm_check;
         let frame = egui::Frame::new()
-            .fill(theme.palette.bg_elevated)
-            .stroke(egui::Stroke::new(1.0, theme.palette.border_subtle))
-            .corner_radius(CornerRadius::same(RADIUS_LG))
-            .inner_margin(Margin::same(SPACE_XL as i8));
+            .fill(theme.palette.surface_2)
+            .stroke(egui::Stroke::new(1.0, theme.palette.border))
+            .corner_radius(theme.radii.corner_large())
+            .inner_margin(Margin::same(theme.spacing.xl as i8));
 
         let count = world.apps.len();
         egui::Window::new("Check for updates")
@@ -191,10 +192,10 @@ impl Ui {
                              vn-launcher itself?"
                         ),
                     })
-                    .font(theme.text.body.clone())
-                    .color(theme.palette.text_primary),
+                    .font(theme.font(TextRole::Body))
+                    .color(theme.palette.text),
                 );
-                ui.add_space(SPACE_SM);
+                ui.add_space(theme.spacing.sm);
                 ui.label(
                     RichText::new(if count == 0 {
                         "That is one request to GitHub's public API for the launcher, as an \
@@ -205,10 +206,10 @@ impl Ui {
                          GitHub's public API as an anonymous guest. Answers are kept, so a \
                          second check in a row does not spend a second request."
                     })
-                    .font(theme.text.small.clone())
-                    .color(theme.palette.text_secondary),
+                    .font(theme.font(TextRole::Caption))
+                    .color(theme.palette.text_2),
                 );
-                ui.add_space(SPACE_LG);
+                ui.add_space(theme.spacing.lg);
 
                 ui.columns(2, |columns| {
                     let yes = widgets::button_full(
@@ -279,10 +280,10 @@ impl Ui {
 
         let mut open = true;
         let frame = egui::Frame::new()
-            .fill(theme.palette.bg_elevated)
-            .stroke(egui::Stroke::new(1.0, theme.palette.border_subtle))
-            .corner_radius(CornerRadius::same(RADIUS_LG))
-            .inner_margin(Margin::same(SPACE_XL as i8));
+            .fill(theme.palette.surface_2)
+            .stroke(egui::Stroke::new(1.0, theme.palette.border))
+            .corner_radius(theme.radii.corner_large())
+            .inner_margin(Margin::same(theme.spacing.xl as i8));
 
         egui::Window::new(format!("Remove {name}?"))
             .open(&mut open)
@@ -298,21 +299,21 @@ impl Ui {
                          {} again.",
                         card.entry.repo.slug()
                     ))
-                    .font(theme.text.body.clone())
-                    .color(theme.palette.text_primary),
+                    .font(theme.font(TextRole::Body))
+                    .color(theme.palette.text),
                 );
 
-                ui.add_space(SPACE_MD);
+                ui.add_space(theme.spacing.md);
                 if managed {
                     widgets::field(ui, theme, "Files it would delete", &install_dir, true);
-                    ui.add_space(SPACE_XS);
+                    ui.add_space(theme.spacing.xs);
                     ui.label(
                         RichText::new(
                             "Only the copy the launcher installed, in that folder. An app found \
                              on PATH, in a folder you named, or in a clone is never deleted.",
                         )
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
+                        .font(theme.font(TextRole::Caption))
+                        .color(theme.palette.text_2),
                     );
                 } else {
                     ui.label(
@@ -321,12 +322,12 @@ impl Ui {
                              the entry goes. An app found on PATH, in a folder you named, or in a \
                              clone is never touched.",
                         )
-                        .font(theme.text.small.clone())
-                        .color(theme.palette.text_secondary),
+                        .font(theme.font(TextRole::Caption))
+                        .color(theme.palette.text_2),
                     );
                 }
 
-                ui.add_space(SPACE_LG);
+                ui.add_space(theme.spacing.lg);
                 ui.columns(2, |columns| {
                     let remove = widgets::button_full(
                         &mut columns[0],

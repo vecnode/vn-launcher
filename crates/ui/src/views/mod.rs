@@ -17,10 +17,10 @@ pub mod library;
 pub mod settings;
 pub mod updates;
 
-use crate::icons::Icon;
 use crate::model::{Action, AppCard, World, deferred_reason};
-use crate::theme::Theme;
 use crate::widgets::{self, ButtonKind};
+use vn_ui::icons::Icon;
+use vn_ui::theme::Theme;
 
 /// What a card's one button should say and do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

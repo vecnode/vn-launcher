@@ -42,7 +42,7 @@ pub(crate) struct Shell {
 /// What the shell needs to know about this application.
 fn meta() -> AppMeta {
     AppMeta {
-        brand: vnl_ui::theme::BRAND,
+        brand: vnl_ui::BRAND,
         app_id: "vn-launcher",
         version: vnl_core::VERSION,
     }
