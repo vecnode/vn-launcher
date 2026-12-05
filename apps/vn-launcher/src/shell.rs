@@ -501,7 +501,13 @@ impl eframe::App for Shell {
         let Some(mut chrome) = self.chrome.take() else {
             return;
         };
+        let badges = |tab: Tab| match tab {
+            Tab::Library => Some(self.world.apps.len()).filter(|count| *count > 0),
+            Tab::Updates => Some(self.world.attention_count()).filter(|count| *count > 0),
+            Tab::Discover | Tab::Settings | Tab::About => None,
+        };
         let view = View::<Tab> {
+            badges: Some(&badges),
             busy: self.world.busy,
             ..Default::default()
         };
