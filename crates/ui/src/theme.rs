@@ -128,55 +128,45 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// The dark palette.
+    /// The dark palette, from the suite's azure-branded tokens.
     #[must_use]
     pub const fn dark() -> Self {
-        Self {
-            bg_base: Color32::from_rgb(0x0b, 0x0d, 0x10),
-            bg_panel: Color32::from_rgb(0x11, 0x14, 0x18),
-            bg_elevated: Color32::from_rgb(0x16, 0x1a, 0x20),
-            bg_hover: Color32::from_rgb(0x1d, 0x22, 0x2a),
-            bg_active: Color32::from_rgb(0x25, 0x2c, 0x36),
-            bg_input: Color32::from_rgb(0x0e, 0x11, 0x15),
-            border_subtle: Color32::from_rgb(0x22, 0x28, 0x31),
-            border_strong: Color32::from_rgb(0x33, 0x3c, 0x48),
-            text_primary: Color32::from_rgb(0xe9, 0xec, 0xf0),
-            text_secondary: Color32::from_rgb(0x9d, 0xa7, 0xb4),
-            text_tertiary: Color32::from_rgb(0x6c, 0x77, 0x85),
-            accent: Color32::from_rgb(0x4c, 0x8d, 0xff),
-            accent_hover: Color32::from_rgb(0x6b, 0xa0, 0xff),
-            accent_pressed: Color32::from_rgb(0x3a, 0x7a, 0xe8),
-            on_accent: Color32::from_rgb(0xff, 0xff, 0xff),
-            success: Color32::from_rgb(0x46, 0xc4, 0x60),
-            warning: Color32::from_rgb(0xdb, 0xa1, 0x2c),
-            danger: Color32::from_rgb(0xf8, 0x5c, 0x54),
-            info: Color32::from_rgb(0x60, 0xa8, 0xfa),
-        }
+        Self::from_core(vn_ui::theme::Palette::dark(vn_ui::theme::Accent::AZURE))
     }
 
-    /// The light palette.
+    /// The light palette, from the suite's azure-branded tokens.
     #[must_use]
     pub const fn light() -> Self {
+        Self::from_core(vn_ui::theme::Palette::light(vn_ui::theme::Accent::AZURE))
+    }
+
+    /// Map the kit's 30 tokens onto the names the launcher's widgets already use.
+    ///
+    /// This is the adapter the port keeps until the last view is on `vn_ui::widgets`;
+    /// after that it is deleted with this file. The pairs are deliberate: the launcher's
+    /// `bg_panel` is the kit's `surface`, its `bg_elevated` is the quieter `surface_2`,
+    /// and the two status colours it names `success`/`warning` are the kit's `ok`/`warn`.
+    const fn from_core(p: vn_ui::theme::Palette) -> Self {
         Self {
-            bg_base: Color32::from_rgb(0xff, 0xff, 0xff),
-            bg_panel: Color32::from_rgb(0xf6, 0xf7, 0xf9),
-            bg_elevated: Color32::from_rgb(0xff, 0xff, 0xff),
-            bg_hover: Color32::from_rgb(0xef, 0xf1, 0xf4),
-            bg_active: Color32::from_rgb(0xe4, 0xe8, 0xed),
-            bg_input: Color32::from_rgb(0xf6, 0xf7, 0xf9),
-            border_subtle: Color32::from_rgb(0xe4, 0xe7, 0xeb),
-            border_strong: Color32::from_rgb(0xc7, 0xcd, 0xd5),
-            text_primary: Color32::from_rgb(0x14, 0x17, 0x1a),
-            text_secondary: Color32::from_rgb(0x59, 0x62, 0x6d),
-            text_tertiary: Color32::from_rgb(0x87, 0x8f, 0x99),
-            accent: Color32::from_rgb(0x25, 0x63, 0xeb),
-            accent_hover: Color32::from_rgb(0x3b, 0x76, 0xf0),
-            accent_pressed: Color32::from_rgb(0x1d, 0x4e, 0xc4),
-            on_accent: Color32::from_rgb(0xff, 0xff, 0xff),
-            success: Color32::from_rgb(0x1a, 0x7f, 0x37),
-            warning: Color32::from_rgb(0x9a, 0x67, 0x00),
-            danger: Color32::from_rgb(0xc4, 0x25, 0x1c),
-            info: Color32::from_rgb(0x1d, 0x4e, 0xc4),
+            bg_base: p.bg,
+            bg_panel: p.surface,
+            bg_elevated: p.surface_2,
+            bg_hover: p.surface_3,
+            bg_active: p.surface_3,
+            bg_input: p.surface_2,
+            border_subtle: p.border,
+            border_strong: p.border_2,
+            text_primary: p.text,
+            text_secondary: p.text_2,
+            text_tertiary: p.text_3,
+            accent: p.accent,
+            accent_hover: p.accent_2,
+            accent_pressed: p.accent_2,
+            on_accent: p.accent_fg,
+            success: p.ok,
+            warning: p.warn,
+            danger: p.danger,
+            info: p.accent,
         }
     }
 
