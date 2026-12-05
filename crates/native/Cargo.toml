@@ -13,6 +13,9 @@ workspace = true
 
 [dependencies]
 vnl-core = { workspace = true }
+vn-core = { workspace = true }
+vn-platform = { workspace = true }
+vn-net = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml = { workspace = true }

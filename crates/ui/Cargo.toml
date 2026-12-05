@@ -13,6 +13,8 @@ workspace = true
 
 [dependencies]
 vnl-core = { workspace = true }
+vn-core = { workspace = true }
+vn-ui = { workspace = true }
 egui = { workspace = true }
 serde = { workspace = true }
 log = { workspace = true }

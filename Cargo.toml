@@ -35,14 +35,23 @@ vnl-core = { path = "crates/core" }
 vnl-native = { path = "crates/native" }
 vnl-ui = { path = "crates/ui" }
 
+# The suite's foundation, at one exact tag. The local crates above are what this port
+# is replacing; both exist in the same commit so a reviewer can see the deletion in the
+# next one. `cargo xtask core-pin` fails on a branch, a path or two different tags.
+vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-core" }
+vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-platform" }
+vn-net = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-net" }
+vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-ui" }
+vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-shell" }
+
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.152"
 toml = "1.1.8"
 semver = { version = "1.0.28", features = ["serde"] }
 log = "0.4.34"
 
-egui = "0.36.2"
-eframe = { version = "0.36.2", default-features = false }
+egui = "0.37.0"
+eframe = { version = "0.37.0", default-features = false }
 
 # HTTPS through rustls with the operating system's own certificate store
 # (`rustls-platform-verifier`), deliberately without the `rustls-webpki-roots`

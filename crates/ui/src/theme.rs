@@ -330,7 +330,7 @@ pub fn is_dark(ctx: &egui::Context) -> bool {
 /// palette already in force changes nothing where the title bar is not a Windows one,
 /// and a target gate would leave a test unable to see the command.
 pub fn refresh_window_theme(ctx: &egui::Context) {
-    let told = egui::Id::new("vn-launcher/title-bar-theme");
+    let told = egui::Id::unique("vn-launcher/title-bar-theme");
     if ctx.data(|data| data.get_temp::<bool>(told).unwrap_or(false)) {
         return;
     }
