@@ -223,7 +223,7 @@ fn text_scale() -> Text {
 }
 
 /// The launcher's whole visual identity, as the kit needs it.
-const BRAND: vn_ui::theme::Brand = vn_ui::theme::Brand {
+pub const BRAND: vn_ui::theme::Brand = vn_ui::theme::Brand {
     name: "vn-launcher",
     tagline: "One window for the personal applications.",
     accent: vn_ui::theme::Accent::AZURE,

@@ -122,7 +122,7 @@ impl Ui {
                     .show(ui, |ui| {
                         // A maximum, not a width: on a narrower window the viewport wins.
                         ui.set_max_width(ui.available_width().min(CONTENT_MAX_WIDTH));
-                        self.content(ui, &theme, world, &mut actions);
+                        self.content(ui, &theme, world, &mut actions, true);
                     });
             });
 
@@ -473,7 +473,26 @@ impl Ui {
     }
 
     /// The page itself, or the one app's detail page.
-    fn content(&mut self, ui: &mut egui::Ui, theme: &Theme, world: &World, actions: &mut Vec<Action>) {
+    /// Draw the page area only, for a host that owns the chrome.
+    ///
+    /// `vn-shell::Chrome` draws the top bar, the rail and the page header; this is the
+    /// body below the header, returned as actions. `vnl-ui` cannot call the shell itself
+    /// (it must not depend on eframe), so the application joins the two.
+    pub fn page(&mut self, ui: &mut egui::Ui, world: &World) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let theme = self.sync_theme(ui.ctx());
+        self.content(ui, &theme, world, &mut actions, false);
+        actions
+    }
+
+    fn content(
+        &mut self,
+        ui: &mut egui::Ui,
+        theme: &Theme,
+        world: &World,
+        actions: &mut Vec<Action>,
+        header: bool,
+    ) {
         let detail =
             self.tab == Tab::Library && self.selected.as_deref().is_some_and(|id| world.app(id).is_some());
         if self.tab == Tab::Library && self.selected.is_some() && !detail {
@@ -481,7 +500,7 @@ impl Ui {
             self.selected = None;
         }
 
-        if !detail {
+        if header && !detail {
             self.page_header(ui, theme, actions);
         }
         self.notices(ui, theme, world, actions);
