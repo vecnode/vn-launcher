@@ -83,8 +83,8 @@ impl Ui {
         let ctx = root.ctx().clone();
         let theme = self.sync_theme(&ctx);
         // The title bar is the one surface egui does not paint; on Windows its caption
-        // needs a second message once the window is up. See `theme::refresh_window_theme`.
-        crate::theme::refresh_window_theme(&ctx);
+        // needs a second message once the window is up. See `vn-ui`'s theme module.
+        vn_ui::theme::refresh_window_theme(&ctx);
 
         // The top bar first, so it runs the whole width of the window and the rail
         // starts beneath it — the arrangement vn-finance and vn-ranger use.

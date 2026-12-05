@@ -320,44 +320,6 @@ pub fn is_dark(ctx: &egui::Context) -> bool {
     matches!(ctx.theme(), egui::Theme::Dark)
 }
 
-/// Tell the native title bar the palette once the window is up, if it still has to
-/// hear it.
-///
-/// egui sends `ViewportCommand::SetTheme` with the first frame, and on Windows that
-/// message arrives while the window is still coming up: it reaches the *title* and not
-/// the *caption*. A dark window on a light desktop therefore opens with black text on a
-/// white caption — a title bar from a different application. The same command, sent
-/// once the window is up and focused, repaints the caption, and Windows keeps it in
-/// step from there.
-///
-/// So: not on the first frame, which is the frame that is already too early, and not
-/// while the window is inactive, because the caption that goes wrong is the active one.
-/// The record that the window has heard it lives in the context, so this is one message
-/// per window rather than one per frame.
-///
-/// It runs on every platform rather than inside a `cfg!(windows)`: `SetTheme` with the
-/// palette already in force changes nothing where the title bar is not a Windows one,
-/// and a target gate would leave a test unable to see the command.
-pub fn refresh_window_theme(ctx: &egui::Context) {
-    let told = egui::Id::unique("vn-launcher/title-bar-theme");
-    if ctx.data(|data| data.get_temp::<bool>(told).unwrap_or(false)) {
-        return;
-    }
-    if ctx.cumulative_frame_nr() == 0 {
-        ctx.request_repaint();
-        return;
-    }
-    if !ctx.input(|input| input.focused) {
-        return;
-    }
-    ctx.data_mut(|data| data.insert_temp(told, true));
-    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if is_dark(ctx) {
-        egui::SystemTheme::Dark
-    } else {
-        egui::SystemTheme::Light
-    }));
-}
-
 /// Map the palette onto egui's own widget styling.
 fn visuals(dark: bool, palette: Palette) -> egui::Visuals {
     let mut visuals = if dark {
