@@ -111,4 +111,35 @@ mod tests {
     fn an_api_error_is_a_readable_refusal() {
         assert!(parse(r#"{"message":"Not Found"}"#).is_err());
     }
+
+    #[test]
+    fn an_absurd_tag_drops_its_release_rather_than_freezing_the_interface() {
+        let tag = format!("v{}", "9".repeat(MAX_TAG_CHARS * 4));
+        let json = format!(r#"[{{"tag_name":"{tag}"}}]"#);
+        assert!(parse(&json).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_number_of_assets_is_capped() {
+        let assets: Vec<String> = (0..MAX_ASSETS + 20)
+            .map(|index| {
+                format!(
+                    r#"{{"name":"app-{index}-windows-x86_64.zip","size":1,"browser_download_url":"https://example.invalid/{index}.zip"}}"#
+                )
+            })
+            .collect();
+        let json = format!(r#"[{{"tag_name":"v1.0.0","assets":[{}]}}]"#, assets.join(","));
+        let releases = parse(&json).unwrap();
+        assert_eq!(releases[0].assets.len(), MAX_ASSETS);
+    }
+
+    #[test]
+    fn long_notes_are_cut_on_a_character_boundary() {
+        let body = "é".repeat(MAX_NOTES_CHARS + 50);
+        let json = format!(r#"[{{"tag_name":"v1.0.0","body":"{body}"}}]"#);
+        let releases = parse(&json).unwrap();
+        let notes = releases[0].notes.as_deref().expect("notes");
+        assert!(notes.chars().count() <= MAX_NOTES_CHARS);
+        assert!(notes.ends_with('…'));
+    }
 }
