@@ -379,12 +379,7 @@ mod tests {
         ];
         let stems = stems(&["vn-ranger"]);
 
-        let windows = choose(
-            &assets,
-            &target(Os::Windows, Arch::X64),
-            &stems,
-            &prefs(&["zip"]),
-        );
+        let windows = choose(&assets, &target(Os::Windows, Arch::X64), &stems, &prefs(&["zip"]));
         assert_eq!(
             windows.chosen().map(|a| a.name.as_str()),
             Some("vn-ranger-0.1.8-windows-x86_64.zip")

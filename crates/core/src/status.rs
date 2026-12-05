@@ -5,9 +5,9 @@
 //! decision in one pure function, [`compute`], which is where the interesting
 //! cases are tested. The interface never re-derives a verdict.
 
+use crate::Target;
 use crate::asset::{AssetChoice, choose};
 use crate::catalog::AppKind;
-use crate::Target;
 use crate::release::Release;
 use crate::version::{Tag, is_newer};
 

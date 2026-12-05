@@ -21,14 +21,14 @@ crates/
                          choice, versions, statuses, timestamp arithmetic
   native    vnl-native   desktop only: paths, HTTP, the feed cache, detection,
                          process launching, removal, the user's catalog file
-  ui        vnl-ui       the egui interface: theme, fonts, icons, widgets, views
+  ui        vnl-ui       the egui interface: theme, icons, widgets, views
+                         (typefaces come from vn-ui)
 apps/
   vn-launcher            the eframe shell: owns the world, runs the worker
 xtask/                   cargo xtask ci | fmt | lint | test | version
 scripts/                 run.sh and run.bat for the source folder
 assets/
   catalog/apps.toml      the catalog the launcher ships with
-  fonts/                 Inter and JetBrains Mono, under the SIL OFL
 docs/                    ARCHITECTURE, CATALOG, INSTALL, MANIFEST, PLAN, RELEASES
 ```
 

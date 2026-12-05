@@ -7,11 +7,11 @@
 
 use std::collections::BTreeMap;
 
-use crate::asset::is_known_extension;
 use crate::Color;
+use crate::Os;
+use crate::asset::is_known_extension;
 use crate::error::{Error, Result};
 use crate::manifest::{AppFile, CatalogFile, DetectFile, InstallFile, LaunchFile, SCHEMA_VERSION};
-use crate::Os;
 use crate::repo::Repo;
 
 /// The shipped catalog, compiled into the binary.
