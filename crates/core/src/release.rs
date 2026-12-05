@@ -109,12 +109,13 @@ pub fn select_latest(releases: &[Release], allow_prerelease: bool) -> Option<&Re
 
     let mut best: Option<&Release> = None;
     for release in &usable {
-        let Some(version) = release.tag.version() else {
+        if !release.tag.is_version() {
             continue;
+        }
+        let is_better = match best {
+            None => true,
+            Some(current) => crate::version::is_newer(&release.tag, &current.tag) == Some(true),
         };
-        let is_better = best
-            .and_then(|current| current.tag.version())
-            .is_none_or(|current| version > current);
         if is_better {
             best = Some(release);
         }
