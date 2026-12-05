@@ -167,6 +167,11 @@ fn every_destination_paints_a_page() {
     let world = world();
     let (mut app, ctx) = window(ThemeChoice::Dark);
     for tab in Tab::ALL {
+        // The Log screen is drawn by the application (`vn_shell::logs`), not by the
+        // interface crate, so the page body has nothing to paint for it.
+        if tab == Tab::Log {
+            continue;
+        }
         app.tab = tab;
         app.selected = None;
         let (shapes, text) = draw(&mut app, &ctx, &world, WINDOW_START[0], WINDOW_START[1]);

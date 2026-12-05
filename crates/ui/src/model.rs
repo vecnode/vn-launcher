@@ -272,6 +272,8 @@ pub enum Tab {
     Library,
     /// The apps with something to do.
     Updates,
+    /// The application's own log, live.
+    Log,
     /// Add a repository.
     Discover,
     /// Preferences.
@@ -282,9 +284,10 @@ pub enum Tab {
 
 impl Tab {
     /// Every destination, in rail order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Library,
         Self::Updates,
+        Self::Log,
         Self::Discover,
         Self::Settings,
         Self::About,
@@ -296,6 +299,7 @@ impl Tab {
         match self {
             Self::Library => "Library",
             Self::Updates => "Updates",
+            Self::Log => "Log",
             Self::Discover => "Add repository",
             Self::Settings => "Settings",
             Self::About => "About",
@@ -311,6 +315,7 @@ impl Tab {
         match self {
             Self::Library => "Every repository the launcher tracks, and what each one publishes.",
             Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Log => "What the application wrote, live and filtered by module.",
             Self::Discover => "Point the launcher at a public GitHub repository.",
             Self::Settings => "How the launcher behaves, and where it keeps things.",
             Self::About => "What this application is, and what it does not do.",
@@ -322,6 +327,7 @@ impl Tab {
     pub fn group(self) -> &'static str {
         match self {
             Self::Library | Self::Updates => "Library",
+            Self::Log => "Runtime",
             Self::Discover => "Repositories",
             Self::Settings | Self::About => "Application",
         }
@@ -333,6 +339,7 @@ impl Tab {
         match self {
             Self::Library => Icon::Package,
             Self::Updates => Icon::Refresh,
+            Self::Log => Icon::Info,
             Self::Discover => Icon::Plus,
             Self::Settings => Icon::Sliders,
             Self::About => Icon::Info,
@@ -345,6 +352,7 @@ impl Tab {
         match self {
             Self::Library => "library",
             Self::Updates => "updates",
+            Self::Log => "log",
             Self::Discover => "discover",
             Self::Settings => "settings",
             Self::About => "about",
@@ -360,6 +368,7 @@ impl vn_ui::screen::Screen for Tab {
     const ALL: &'static [Self] = &[
         Self::Library,
         Self::Updates,
+        Self::Log,
         Self::Discover,
         Self::Settings,
         Self::About,
@@ -369,6 +378,7 @@ impl vn_ui::screen::Screen for Tab {
         match self {
             Self::Library => "library",
             Self::Updates => "updates",
+            Self::Log => "log",
             Self::Discover => "discover",
             Self::Settings => "settings",
             Self::About => "about",
@@ -379,6 +389,7 @@ impl vn_ui::screen::Screen for Tab {
         match self {
             Self::Library => "Library",
             Self::Updates => "Updates",
+            Self::Log => "Log",
             Self::Discover => "Add repository",
             Self::Settings => "Settings",
             Self::About => "About",
@@ -389,6 +400,7 @@ impl vn_ui::screen::Screen for Tab {
         match self {
             Self::Library => "Every repository the launcher tracks, and what each one publishes.",
             Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Log => "What the application wrote, live and filtered by module.",
             Self::Discover => "Point the launcher at a public GitHub repository.",
             Self::Settings => "How the launcher behaves, and where it keeps things.",
             Self::About => "What this application is, and what it does not do.",
@@ -398,6 +410,7 @@ impl vn_ui::screen::Screen for Tab {
     fn group(self) -> &'static str {
         match self {
             Self::Library | Self::Updates => "Library",
+            Self::Log => "Runtime",
             Self::Discover => "Repositories",
             Self::Settings | Self::About => "Application",
         }
@@ -407,6 +420,7 @@ impl vn_ui::screen::Screen for Tab {
         match self {
             Self::Library => vn_ui::icons::Icon::Apps,
             Self::Updates => vn_ui::icons::Icon::Download,
+            Self::Log => vn_ui::icons::Icon::Activity,
             Self::Discover => vn_ui::icons::Icon::External,
             Self::Settings => vn_ui::icons::Icon::Sliders,
             Self::About => vn_ui::icons::Icon::Info,

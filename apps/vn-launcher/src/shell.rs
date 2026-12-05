@@ -8,6 +8,7 @@
 
 use eframe::Storage;
 use vn_shell::chrome::{Chrome, ShellEvent, View};
+use vn_shell::logs::Logs;
 use vn_shell::meta::AppMeta;
 use vn_shell::prefs::WindowPrefs;
 use vnl_core::catalog::{AppEntry, Catalog};
@@ -23,6 +24,8 @@ use crate::worker::{Request, Response, Worker, now_unix};
 pub(crate) struct Shell {
     /// The suite's chrome: top bar, rail, page header and the theme switch.
     chrome: Option<Chrome>,
+    /// The live log view over the logger installed in `new`.
+    logs: Logs,
     ui: vnl_ui::Ui,
     world: World,
     worker: Worker,
@@ -71,11 +74,13 @@ impl Shell {
 
         // Before the worker or the window: the suite's logger writes one file under the
         // data folder, honours RUST_LOG's per-module directives, and rotates it.
-        let _ = vn_platform::log::init(
+        let log = vn_platform::log::init(
             "vn-launcher",
             paths.log_dir(),
             if cfg!(debug_assertions) { "info" } else { "warn" },
-        );
+        )
+        .ok();
+        log::info!(target: "vn_launcher", "vn-launcher {} starting", vnl_core::VERSION);
 
         let catalog = load_catalog(&paths, &mut startup_notices);
         let target = Target::current();
@@ -104,6 +109,7 @@ impl Shell {
 
         Self {
             chrome: None,
+            logs: Logs::new(log),
             ui,
             world,
             worker,
@@ -512,7 +518,7 @@ impl eframe::App for Shell {
         let badges = |tab: Tab| match tab {
             Tab::Library => Some(self.world.apps.len()).filter(|count| *count > 0),
             Tab::Updates => Some(self.world.attention_count()).filter(|count| *count > 0),
-            Tab::Discover | Tab::Settings | Tab::About => None,
+            Tab::Log | Tab::Discover | Tab::Settings | Tab::About => None,
         };
         let view = View::<Tab> {
             badges: Some(&badges),
@@ -522,7 +528,12 @@ impl eframe::App for Shell {
 
         let output = chrome.show(ui, &view, &mut |ui, tab| {
             self.ui.tab = tab;
-            self.ui.page(ui, &self.world)
+            if tab == Tab::Log {
+                self.logs.show(ui);
+                Vec::new()
+            } else {
+                self.ui.page(ui, &self.world)
+            }
         });
 
         for event in output.events {

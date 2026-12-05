@@ -143,6 +143,9 @@ impl Ui {
                 ),
             },
             Tab::Updates => views::updates::show(ui, theme, world, actions),
+            // The application draws `vn_shell::logs::Logs` for this screen; the
+            // interface crate cannot depend on the shell.
+            Tab::Log => {}
             Tab::Discover => views::discover::show(ui, theme, world, self, actions),
             Tab::Settings => views::settings::show(ui, theme, world, self, actions),
             Tab::About => views::about::show(ui, theme, world, actions),
