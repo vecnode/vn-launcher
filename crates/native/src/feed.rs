@@ -6,12 +6,12 @@
 //! what an unreadable feed means.
 
 use vnl_core::catalog::AppEntry;
-use vnl_core::release;
 use vnl_core::status::{Availability, ReleaseInfo};
 use vnl_core::{Repo, Target};
 
 use crate::cache::FeedCache;
 use crate::http::{self, Client, MAX_FEED_BYTES};
+use crate::release;
 
 /// How many releases to ask for in one request.
 const PER_PAGE: usize = 20;
@@ -147,7 +147,7 @@ impl Feed {
             .map(|release| release.tag.raw().to_owned())
             .collect();
 
-        match release::select_latest(&releases, self.allow_prerelease) {
+        match vnl_core::release::select_latest(&releases, self.allow_prerelease) {
             Some(latest) => {
                 let info = ReleaseInfo::evaluate(latest, target, stems, extensions);
                 probe.availability = Availability::Release(Box::new(info.clone()));
@@ -213,7 +213,7 @@ fn interpret(
         Err(error) => return Availability::Failed(error.to_string()),
     };
 
-    match release::select_latest(&releases, allow_prerelease) {
+    match vnl_core::release::select_latest(&releases, allow_prerelease) {
         Some(latest) => {
             Availability::Release(Box::new(ReleaseInfo::evaluate(latest, target, stems, extensions)))
         }

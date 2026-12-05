@@ -30,6 +30,7 @@ pub mod feed;
 pub mod http;
 pub mod launch;
 pub mod paths;
+pub mod release;
 pub mod uninstall;
 pub mod user_catalog;
 
