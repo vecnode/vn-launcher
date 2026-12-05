@@ -10,7 +10,6 @@ use egui::{
     vec2,
 };
 
-use crate::fonts::Face;
 use crate::icons::{self, Icon};
 use crate::model::{Notice, Tone};
 use crate::theme::{RADIUS_MD, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, SPACE_XS, Theme};
@@ -109,7 +108,7 @@ pub fn brand_tile(ui: &mut Ui, size: f32, colour: Color32, monogram: &str) -> Re
     }
 
     let ink = readable_ink(colour);
-    let font = Face::SemiBold.at(size * 0.38);
+    let font = FontId::new(size * 0.38, vn_ui::fonts::semibold());
     let galley = ui.painter().layout_no_wrap(monogram.to_owned(), font, ink);
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(RADIUS_MD), colour);

@@ -68,7 +68,7 @@ fn world() -> World {
 /// the same pass that registered it panics — which is the failure the shell avoids by
 /// installing the fonts before its first frame.
 fn install_fonts(ctx: &egui::Context) {
-    vnl_ui::fonts::install(ctx);
+    vn_ui::fonts::install(ctx);
     let mut output = ctx.run_ui(input(WINDOW_MIN[0], WINDOW_MIN[1]), |_ui| {});
     output.textures_delta.clear();
 }

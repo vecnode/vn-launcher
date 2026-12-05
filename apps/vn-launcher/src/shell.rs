@@ -38,7 +38,7 @@ impl Shell {
         // Before anything is drawn. `Context::set_fonts` only takes effect at the
         // start of the next pass, and the launcher's own named families — medium,
         // semibold, bold — are used by the very first frame's text.
-        vnl_ui::fonts::install(&cc.egui_ctx);
+        vn_ui::fonts::install(&cc.egui_ctx);
 
         let settings = Settings::load(cc.storage);
         let mut startup_notices = Vec::new();

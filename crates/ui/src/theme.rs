@@ -7,8 +7,6 @@
 
 use egui::{Color32, CornerRadius, FontId, Margin, Stroke, Vec2, vec2};
 
-use crate::fonts;
-
 /// The 4-pixel spacing scale. Every margin and gap is one of these.
 pub const SPACE_XS: f32 = 4.0;
 /// Small gap.
@@ -213,6 +211,27 @@ pub struct Text {
     pub mono: FontId,
 }
 
+/// The suite's type scale, resolved against `vn-ui`'s two faces.
+///
+/// The launcher used to embed four Inter weights (regular, medium, semibold, bold); the
+/// kit embeds regular and semibold, and the suite draws with those two. The field names
+/// stay, so a page still asks for `display`, `label` or `micro`, and the sizes are the
+/// ones the launcher has always used. A weight that disappeared is a `family` choice,
+/// not a fifth font file.
+fn text_scale() -> Text {
+    let semibold = vn_ui::fonts::semibold();
+    Text {
+        display: FontId::new(23.0, semibold.clone()),
+        title: FontId::new(18.0, semibold.clone()),
+        heading: FontId::new(15.0, semibold.clone()),
+        body: FontId::proportional(13.5),
+        label: FontId::new(12.5, semibold.clone()),
+        small: FontId::proportional(12.0),
+        micro: FontId::new(10.5, semibold),
+        mono: FontId::monospace(12.0),
+    }
+}
+
 /// The theme in force.
 #[derive(Debug, Clone)]
 pub struct Theme {
@@ -230,7 +249,7 @@ impl Theme {
     pub fn dark() -> Self {
         Self {
             palette: Palette::dark(),
-            text: fonts::scale(),
+            text: text_scale(),
             dark: true,
         }
     }
@@ -240,7 +259,7 @@ impl Theme {
     pub fn light() -> Self {
         Self {
             palette: Palette::light(),
-            text: fonts::scale(),
+            text: text_scale(),
             dark: false,
         }
     }
@@ -263,7 +282,7 @@ impl Theme {
     /// text laid out with a named family during the same pass that registered it
     /// panics. The shell therefore registers the fonts before the first frame.
     pub fn install(&self, ctx: &egui::Context) {
-        fonts::install(ctx);
+        vn_ui::fonts::install(ctx);
         self.apply(ctx);
     }
 
