@@ -38,11 +38,11 @@ vnl-ui = { path = "crates/ui" }
 # The suite's foundation, at one exact tag. The local crates above are what this port
 # is replacing; both exist in the same commit so a reviewer can see the deletion in the
 # next one. `cargo xtask core-pin` fails on a branch, a path or two different tags.
-vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-core" }
-vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-platform" }
-vn-net = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-net" }
-vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-ui" }
-vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.1", package = "vn-shell" }
+vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.2", package = "vn-core" }
+vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.2", package = "vn-platform" }
+vn-net = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.2", package = "vn-net" }
+vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.2", package = "vn-ui" }
+vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.2.2", package = "vn-shell" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.152"
