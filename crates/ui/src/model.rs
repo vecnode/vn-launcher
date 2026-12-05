@@ -352,6 +352,68 @@ impl Tab {
     }
 }
 
+/// The rail, as `vn-shell` sees it.
+///
+/// `vn-ui` owns the trait (0.2.3), so the launcher can implement it for its own enum.
+/// The icon is the kit's; the launcher's own `Icon` stays for the views until they move.
+impl vn_ui::screen::Screen for Tab {
+    const ALL: &'static [Self] = &[
+        Self::Library,
+        Self::Updates,
+        Self::Discover,
+        Self::Settings,
+        Self::About,
+    ];
+
+    fn slug(self) -> &'static str {
+        match self {
+            Self::Library => "library",
+            Self::Updates => "updates",
+            Self::Discover => "discover",
+            Self::Settings => "settings",
+            Self::About => "about",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Library => "Library",
+            Self::Updates => "Updates",
+            Self::Discover => "Add repository",
+            Self::Settings => "Settings",
+            Self::About => "About",
+        }
+    }
+
+    fn subtitle(self) -> &'static str {
+        match self {
+            Self::Library => "Every repository the launcher tracks, and what each one publishes.",
+            Self::Updates => "The apps with something waiting, and what the launcher can do about it.",
+            Self::Discover => "Point the launcher at a public GitHub repository.",
+            Self::Settings => "How the launcher behaves, and where it keeps things.",
+            Self::About => "What this application is, and what it does not do.",
+        }
+    }
+
+    fn group(self) -> &'static str {
+        match self {
+            Self::Library | Self::Updates => "Library",
+            Self::Discover => "Repositories",
+            Self::Settings | Self::About => "Application",
+        }
+    }
+
+    fn icon(self) -> vn_ui::icons::Icon {
+        match self {
+            Self::Library => vn_ui::icons::Icon::Apps,
+            Self::Updates => vn_ui::icons::Icon::Download,
+            Self::Discover => vn_ui::icons::Icon::External,
+            Self::Settings => vn_ui::icons::Icon::Sliders,
+            Self::About => vn_ui::icons::Icon::Info,
+        }
+    }
+}
+
 /// Something a person asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
