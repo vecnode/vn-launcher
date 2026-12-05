@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use crate::asset::is_known_extension;
-use crate::color::Color;
+use crate::Color;
 use crate::error::{Error, Result};
 use crate::manifest::{AppFile, CatalogFile, DetectFile, InstallFile, LaunchFile, SCHEMA_VERSION};
 use crate::platform::Os;
@@ -735,7 +735,7 @@ mod tests {
         let mut colors: Vec<String> = catalog
             .entries()
             .iter()
-            .map(|entry| entry.color.to_hex())
+            .map(|entry| entry.color.to_string())
             .collect();
         colors.sort();
         colors.dedup();
@@ -759,7 +759,7 @@ mod tests {
         // Stems default to the id and the repository name.
         assert_eq!(entry.install.stems, ["my-tool"]);
         // Colour is derived, and is a real colour.
-        assert!(Color::parse(&entry.color.to_hex()).is_some());
+        assert!(Color::parse(&entry.color.to_string()).is_some());
     }
 
     #[test]

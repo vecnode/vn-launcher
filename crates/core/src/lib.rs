@@ -28,7 +28,6 @@
 pub mod asset;
 pub mod catalog;
 pub mod checksum;
-pub mod color;
 pub mod error;
 pub mod manifest;
 pub mod platform;
@@ -40,7 +39,8 @@ pub mod version;
 
 pub use asset::{Asset, AssetChoice};
 pub use catalog::{AppEntry, AppKind, Catalog, InstallSpec, LaunchSpec};
-pub use color::Color;
+/// An sRGB brand colour: the suite's `Rgb` under the name the launcher has always used.
+pub use vn_core::color::Rgb as Color;
 pub use error::{Error, Result};
 pub use manifest::SCHEMA_VERSION;
 pub use platform::{Arch, Os, Target};
