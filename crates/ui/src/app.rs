@@ -473,6 +473,23 @@ impl Ui {
     }
 
     /// The page itself, or the one app's detail page.
+    /// Whether the window should be dark, resolving a `System` choice.
+    #[must_use]
+    pub fn is_dark(&self, ctx: &egui::Context) -> bool {
+        let system = !matches!(ctx.system_theme(), Some(egui::Theme::Light));
+        Theme::resolve(self.theme_choice, system).dark
+    }
+
+    /// Record a palette chosen in the shell's top bar.
+    pub fn set_dark(&mut self, dark: bool) {
+        self.theme_choice = if dark {
+            ThemeChoice::Dark
+        } else {
+            ThemeChoice::Light
+        };
+        self.applied = None;
+    }
+
     /// Draw the page area only, for a host that owns the chrome.
     ///
     /// `vn-shell::Chrome` draws the top bar, the rail and the page header; this is the

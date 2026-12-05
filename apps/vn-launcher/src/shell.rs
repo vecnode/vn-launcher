@@ -7,6 +7,9 @@
 //! literal `World` and the pure core be tested against literals of its own.
 
 use eframe::Storage;
+use vn_shell::chrome::{Chrome, ShellEvent, View};
+use vn_shell::meta::AppMeta;
+use vn_shell::prefs::WindowPrefs;
 use vnl_core::catalog::{AppEntry, Catalog};
 use vnl_core::status::{self, AppStatus, Availability, InstallState};
 use vnl_core::{Os, Repo, Target};
@@ -17,8 +20,9 @@ use crate::settings::Settings;
 use crate::worker::{Request, Response, Worker, now_unix};
 
 /// The application.
-#[derive(Debug)]
 pub(crate) struct Shell {
+    /// The suite's chrome: top bar, rail, page header and the theme switch.
+    chrome: Option<Chrome>,
     ui: vnl_ui::Ui,
     world: World,
     worker: Worker,
@@ -30,6 +34,15 @@ pub(crate) struct Shell {
     /// Whether the background reader has already been reported as gone, so the
     /// notice is shown once rather than every frame.
     worker_dead: bool,
+}
+
+/// What the shell needs to know about this application.
+fn meta() -> AppMeta {
+    AppMeta {
+        brand: vnl_ui::theme::BRAND,
+        app_id: "vn-launcher",
+        version: vnl_core::VERSION,
+    }
 }
 
 impl Shell {
@@ -82,6 +95,7 @@ impl Shell {
         let ui = vnl_ui::Ui::new(settings.theme, settings.prerelease, settings.library_view);
 
         Self {
+            chrome: None,
             ui,
             world,
             worker,
@@ -477,9 +491,37 @@ impl eframe::App for Shell {
         self.pump();
         self.sync_settings();
 
-        for action in self.ui.show(ui, &self.world) {
+        if self.chrome.is_none() {
+            let prefs = WindowPrefs {
+                screen: self.ui.tab.slug().to_owned(),
+                dark: self.ui.is_dark(ui.ctx()),
+            };
+            self.chrome = Some(Chrome::new(meta(), self.ui.tab, &prefs));
+        }
+        let Some(mut chrome) = self.chrome.take() else {
+            return;
+        };
+        let view = View::<Tab> {
+            busy: self.world.busy,
+            ..Default::default()
+        };
+
+        let output = chrome.show(ui, &view, &mut |ui, tab| {
+            self.ui.tab = tab;
+            self.ui.page(ui, &self.world)
+        });
+
+        for event in output.events {
+            match event {
+                ShellEvent::SetScreen(tab) => self.ui.tab = tab,
+                ShellEvent::SetDark(dark) => self.ui.set_dark(dark),
+                ShellEvent::DismissNotice => {}
+            }
+        }
+        for action in output.actions {
             self.handle(action);
         }
+        self.chrome = Some(chrome);
 
         // The worker answers at unpredictable moments; ask for a frame soon enough
         // that a card does not sit on "Checking…" until the next input event.
