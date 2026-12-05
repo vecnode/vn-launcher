@@ -11,7 +11,7 @@ use crate::asset::is_known_extension;
 use crate::Color;
 use crate::error::{Error, Result};
 use crate::manifest::{AppFile, CatalogFile, DetectFile, InstallFile, LaunchFile, SCHEMA_VERSION};
-use crate::platform::Os;
+use crate::Os;
 use crate::repo::Repo;
 
 /// The shipped catalog, compiled into the binary.
@@ -128,7 +128,7 @@ impl LaunchSpec {
         match os {
             Os::Windows => &self.windows,
             Os::MacOs => &self.macos,
-            Os::Linux | Os::Other => &self.linux,
+            Os::Linux => &self.linux,
         }
     }
 
@@ -722,8 +722,9 @@ mod tests {
                 let program = &argv[0];
                 assert!(
                     program.starts_with('{') || !program.contains(['/', '\\']),
-                    "{} launches `{program}` on {os}, which is not portable",
-                    entry.id
+                    "{} launches `{program}` on {}, which is not portable",
+                    entry.id,
+                    os.token()
                 );
             }
         }

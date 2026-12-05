@@ -7,7 +7,7 @@
 
 use crate::asset::{AssetChoice, choose};
 use crate::catalog::AppKind;
-use crate::platform::Target;
+use crate::Target;
 use crate::release::Release;
 use crate::version::{Tag, is_newer};
 
@@ -267,12 +267,12 @@ mod tests {
 
     use super::*;
     use crate::asset::Asset;
-    use crate::platform::{Arch, Os};
+    use crate::{Arch, Os};
 
     fn windows_target() -> Target {
         Target {
             os: Os::Windows,
-            arch: Arch::X86_64,
+            arch: Arch::X64,
         }
     }
 
@@ -379,7 +379,7 @@ mod tests {
         // vncli publishes nothing for macOS.
         let macos = Target {
             os: Os::MacOs,
-            arch: Arch::Aarch64,
+            arch: Arch::Arm64,
         };
         let availability = Availability::Release(Box::new(ReleaseInfo::evaluate(
             &release_with_asset("v0.1.0"),
@@ -403,7 +403,7 @@ mod tests {
         };
         let macos = Target {
             os: Os::MacOs,
-            arch: Arch::Aarch64,
+            arch: Arch::Arm64,
         };
         let availability = Availability::Release(Box::new(ReleaseInfo::evaluate(
             &release_with_asset("v0.1.0"),

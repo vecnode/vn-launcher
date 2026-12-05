@@ -290,7 +290,9 @@ fn colophon(ui: &mut egui::Ui, theme: &Theme, world: &World) {
                     "This machine",
                     &world
                         .target
-                        .map_or_else(|| "unknown".to_owned(), |target| target.label()),
+                        .map_or_else(|| "unknown".to_owned(), |target| {
+                            format!("{} ({})", target.os.token(), target.arch.token())
+                        }),
                     false,
                 );
             });

@@ -10,7 +10,7 @@
 //! academic: `darwin` contains `win`, so a naive `contains("win")` would offer a
 //! macOS build to a Windows machine.
 
-use crate::platform::{Arch, Os, Target};
+use crate::{Arch, Os, Target};
 
 /// Archive and package extensions the launcher will consider.
 ///
@@ -73,6 +73,19 @@ impl AssetChoice {
     }
 }
 
+/// The archive extensions this operating system's releases conventionally use.
+///
+/// This is launcher policy, not platform truth: `vn_core::target` names the one extension
+/// an official suite archive carries, while a third-party repository may attach `7z` or
+/// `tar.xz` and the catalogue has to offer a preference order over all of them.
+fn default_extensions(os: Os) -> &'static [&'static str] {
+    match os {
+        Os::Windows => &["zip", "tar.gz", "7z"],
+        Os::MacOs => &["zip", "tar.gz", "dmg"],
+        Os::Linux => &["tar.gz", "zip", "tar.xz"],
+    }
+}
+
 /// Pick the asset for `target`.
 ///
 /// `stems` are the file-name prefixes an app's releases are known to use, which is
@@ -81,9 +94,7 @@ impl AssetChoice {
 /// this operating system normally ships".
 #[must_use]
 pub fn choose(assets: &[Asset], target: &Target, stems: &[String], extensions: &[String]) -> AssetChoice {
-    let fallback: Vec<String> = target
-        .os
-        .default_extensions()
+    let fallback: Vec<String> = default_extensions(target.os)
         .iter()
         .map(|s| (*s).to_owned())
         .collect();
@@ -223,10 +234,10 @@ fn detect_arch(words: &[String]) -> Option<Arch> {
     let adjacent = |a: &str, b: &str| words.windows(2).any(|pair| pair[0] == a && pair[1] == b);
 
     if has("aarch64") || has("arm64") {
-        Some(Arch::Aarch64)
+        Some(Arch::Arm64)
     } else if has("x86_64") || has("amd64") || has("x64") || adjacent("x86", "64") {
         // `x86_64` and `x86-64` both split into the words `x86` and `64`.
-        Some(Arch::X86_64)
+        Some(Arch::X64)
     } else if has("i686") || has("i386") || has("x86") || has("win32") {
         Some(Arch::X86)
     } else {
@@ -303,7 +314,7 @@ mod tests {
     fn finds_the_windows_build_of_vncli() {
         let choice = choose(
             &vncli_assets(),
-            &target(Os::Windows, Arch::X86_64),
+            &target(Os::Windows, Arch::X64),
             &stems(&["vncli"]),
             &prefs(&["zip", "tar.gz"]),
         );
@@ -317,7 +328,7 @@ mod tests {
     fn finds_the_linux_build_of_vncli() {
         let choice = choose(
             &vncli_assets(),
-            &target(Os::Linux, Arch::X86_64),
+            &target(Os::Linux, Arch::X64),
             &stems(&["vncli"]),
             &prefs(&["zip", "tar.gz"]),
         );
@@ -332,7 +343,7 @@ mod tests {
         // vncli publishes no macOS asset; the launcher must not offer one.
         let choice = choose(
             &vncli_assets(),
-            &target(Os::MacOs, Arch::Aarch64),
+            &target(Os::MacOs, Arch::Arm64),
             &stems(&["vncli"]),
             &prefs(&["zip", "tar.gz"]),
         );
@@ -342,9 +353,9 @@ mod tests {
     #[test]
     fn never_offers_a_checksum_file_or_another_platforms_build() {
         for (os, arch, expected) in [
-            (Os::Windows, Arch::X86_64, "vncode-0.1.0-win.zip"),
-            (Os::MacOs, Arch::Aarch64, "vncode-0.1.0-mac.zip"),
-            (Os::Linux, Arch::X86_64, "vncode-0.1.0-linux.zip"),
+            (Os::Windows, Arch::X64, "vncode-0.1.0-win.zip"),
+            (Os::MacOs, Arch::Arm64, "vncode-0.1.0-mac.zip"),
+            (Os::Linux, Arch::X64, "vncode-0.1.0-linux.zip"),
         ] {
             let choice = choose(
                 &vncode_assets(),
@@ -370,7 +381,7 @@ mod tests {
 
         let windows = choose(
             &assets,
-            &target(Os::Windows, Arch::X86_64),
+            &target(Os::Windows, Arch::X64),
             &stems,
             &prefs(&["zip"]),
         );
@@ -379,7 +390,7 @@ mod tests {
             Some("vn-ranger-0.1.8-windows-x86_64.zip")
         );
 
-        for (os, arch) in [(Os::MacOs, Arch::Aarch64), (Os::Linux, Arch::X86_64)] {
+        for (os, arch) in [(Os::MacOs, Arch::Arm64), (Os::Linux, Arch::X64)] {
             let choice = choose(&assets, &target(os, arch), &stems, &prefs(&["zip"]));
             assert_eq!(choice, AssetChoice::None, "{os:?} must not get the source");
         }
@@ -391,7 +402,7 @@ mod tests {
         let assets = vec![asset("app-1.0.0-darwin-arm64.tar.gz")];
         let choice = choose(
             &assets,
-            &target(Os::Windows, Arch::X86_64),
+            &target(Os::Windows, Arch::X64),
             &stems(&["app"]),
             &prefs(&["zip", "tar.gz"]),
         );
@@ -406,7 +417,7 @@ mod tests {
         ];
         let choice = choose(
             &assets,
-            &target(Os::Windows, Arch::X86_64),
+            &target(Os::Windows, Arch::X64),
             &stems(&["app"]),
             &prefs(&["zip"]),
         );
@@ -421,7 +432,7 @@ mod tests {
         let assets = vec![asset("app-1.0.0.zip"), asset("app-1.0.0-linux-x86_64.zip")];
         let choice = choose(
             &assets,
-            &target(Os::Linux, Arch::X86_64),
+            &target(Os::Linux, Arch::X64),
             &stems(&["app"]),
             &prefs(&["zip"]),
         );
@@ -440,7 +451,7 @@ mod tests {
         ];
         let choice = choose(
             &assets,
-            &target(Os::Linux, Arch::X86_64),
+            &target(Os::Linux, Arch::X64),
             &stems(&["neo-processing"]),
             &prefs(&["zip", "tar.gz"]),
         );
@@ -455,7 +466,7 @@ mod tests {
         let assets = vec![asset("app-1.0.0-linux-x86_64.deb")];
         let choice = choose(
             &assets,
-            &target(Os::Linux, Arch::X86_64),
+            &target(Os::Linux, Arch::X64),
             &stems(&["app"]),
             &prefs(&["tar.gz"]),
         );
@@ -470,7 +481,7 @@ mod tests {
         ];
         let choice = choose(
             &assets,
-            &target(Os::Windows, Arch::X86_64),
+            &target(Os::Windows, Arch::X64),
             &stems(&["app"]),
             &prefs(&["zip"]),
         );
@@ -488,11 +499,11 @@ mod tests {
 
     #[test]
     fn arch_detection_handles_the_spellings_in_use() {
-        assert_eq!(detect_arch(&tokens("a-x86_64")), Some(Arch::X86_64));
-        assert_eq!(detect_arch(&tokens("a-amd64")), Some(Arch::X86_64));
-        assert_eq!(detect_arch(&tokens("a-x64")), Some(Arch::X86_64));
-        assert_eq!(detect_arch(&tokens("a-arm64")), Some(Arch::Aarch64));
-        assert_eq!(detect_arch(&tokens("a-aarch64")), Some(Arch::Aarch64));
+        assert_eq!(detect_arch(&tokens("a-x86_64")), Some(Arch::X64));
+        assert_eq!(detect_arch(&tokens("a-amd64")), Some(Arch::X64));
+        assert_eq!(detect_arch(&tokens("a-x64")), Some(Arch::X64));
+        assert_eq!(detect_arch(&tokens("a-arm64")), Some(Arch::Arm64));
+        assert_eq!(detect_arch(&tokens("a-aarch64")), Some(Arch::Arm64));
         assert_eq!(detect_arch(&tokens("a-i686")), Some(Arch::X86));
         assert_eq!(detect_arch(&tokens("a-universal")), None);
     }

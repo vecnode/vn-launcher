@@ -226,14 +226,14 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use super::*;
-    use vnl_core::platform::{Arch, Os};
+    use vnl_core::{Arch, Os};
 
     const VNCLI: &str = include_str!("../../core/tests/data/vncli-releases.json");
 
     fn windows() -> Target {
         Target {
             os: Os::Windows,
-            arch: Arch::X86_64,
+            arch: Arch::X64,
         }
     }
 
@@ -281,7 +281,7 @@ mod tests {
     fn the_platform_is_honoured_when_choosing_the_asset() {
         let macos = Target {
             os: Os::MacOs,
-            arch: Arch::Aarch64,
+            arch: Arch::Arm64,
         };
         let availability = interpret(VNCLI, &macos, &stems(), &extensions(), false);
         let Availability::Release(info) = availability else {
